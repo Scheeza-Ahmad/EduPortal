@@ -21,6 +21,7 @@ import coordinatorRoutes from './routes/coordinator';
 import uploadRoutes from './routes/upload';
 import { errorHandler } from './middleware/errorHandler';
 import { startJobs } from './jobs';
+import { decimalJsonReplacer } from './utils/money';
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
@@ -43,6 +44,8 @@ app.use(
 );
 app.use(cookieParser());
 app.use(express.json());
+// Money columns are DECIMAL; send them to the web app as numbers.
+app.set('json replacer', decimalJsonReplacer);
 
 // This gates every request (dashboards poll several endpoints per page,
 // portals refresh on tab focus, etc.) — 100/15min was tight enough that an

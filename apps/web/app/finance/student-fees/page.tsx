@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
+import { pktTodayKey } from '@/lib/dates';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -88,6 +90,17 @@ function classLabel(fee: StudentFee): string {
   return p ? `Class ${p.class.number} - ${p.class.section}` : `Class ${fee.feeStructure.classNumber}`;
 }
 
+/** What's still owed on a fee, rounded to the paisa. */
+function balanceOf(fee: { totalDue: number; paidAmount: number }): number {
+  return Math.round((fee.totalDue - fee.paidAmount) * 100) / 100;
+}
+
+function newIdempotencyKey(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export default function StudentFeesPage() {
   const [fees, setFees] = useState<StudentFee[]>([]);
   const [policies, setPolicies] = useState<DiscountPolicy[]>([]);
@@ -104,7 +117,7 @@ export default function StudentFeesPage() {
   const [discountSubmitting, setDiscountSubmitting] = useState(false);
 
   const [paymentTarget, setPaymentTarget] = useState<StudentFee | null>(null);
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: '', notes: '' });
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: '', notes: '', key: '' });
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
 
@@ -203,10 +216,15 @@ export default function StudentFeesPage() {
     setPaymentTarget(fee);
     // Only full settlement is accepted — pre-fill the exact balance and the
     // amount field stays read-only (see the dialog below).
-    const remaining = fee.totalDue - fee.paidAmount;
-    setPaymentForm({ amount: String(remaining), paymentDate: '', notes: '' });
+    const remaining = balanceOf(fee);
+    // One key per opened dialog: if "Record Payment" is sent twice (double
+    // click, flaky network), the server records it only once.
+    setPaymentForm({ amount: String(remaining), paymentDate: '', notes: '', key: newIdempotencyKey() });
     setPaymentError(null);
   }
+
+  const todayKey = pktTodayKey();
+  const isBackdated = Boolean(paymentForm.paymentDate) && paymentForm.paymentDate < todayKey;
 
   async function handleRecordPayment(e: FormEvent) {
     e.preventDefault();
@@ -215,9 +233,13 @@ export default function StudentFeesPage() {
 
     // Mirrors the backend's full-payment-only check for instant feedback —
     // the server still re-validates against the freshest totalDue/paidAmount.
-    const remaining = paymentTarget.totalDue - paymentTarget.paidAmount;
-    if (Math.abs(Number(paymentForm.amount) - remaining) > 0.01) {
+    const remaining = balanceOf(paymentTarget);
+    if (Math.round(Number(paymentForm.amount) * 100) !== Math.round(remaining * 100)) {
       setPaymentError(`Full payment required. Amount must be exactly PKR ${remaining.toLocaleString()}`);
+      return;
+    }
+    if (isBackdated && !paymentForm.notes.trim()) {
+      setPaymentError('Add a note explaining why this payment is backdated.');
       return;
     }
 
@@ -228,8 +250,9 @@ export default function StudentFeesPage() {
         {
           amount: Number(paymentForm.amount),
           paymentDate: paymentForm.paymentDate || undefined,
-          notes: paymentForm.notes || undefined,
-        }
+          notes: paymentForm.notes.trim() || undefined,
+        },
+        { headers: { 'Idempotency-Key': paymentForm.key } }
       );
       // The receipt endpoint keys off the FeePayment's own id, not the
       // StudentFee id the payment was recorded against — use the id the
@@ -328,7 +351,13 @@ export default function StudentFeesPage() {
                   <TableCell>{fee.discountPolicy ? `${fee.discountPolicy.discountPercent}%` : '—'}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" size="sm" onClick={() => openDiscountDialog(fee)}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openDiscountDialog(fee)}
+                        disabled={fee.paidAmount > 0}
+                        title={fee.paidAmount > 0 ? "A payment is recorded, so the discount can't be changed" : undefined}
+                      >
                         Discount
                       </Button>
                       {fee.status === 'paid' ? (
@@ -394,7 +423,7 @@ export default function StudentFeesPage() {
           </DialogHeader>
           {paymentTarget && (
             <p className="text-sm text-muted-foreground">
-              Balance remaining: PKR {(paymentTarget.totalDue - paymentTarget.paidAmount).toLocaleString()}
+              Balance remaining: PKR {balanceOf(paymentTarget).toLocaleString()}
             </p>
           )}
           <form onSubmit={handleRecordPayment} className="space-y-4">
@@ -414,12 +443,14 @@ export default function StudentFeesPage() {
               <Label>Payment Date</Label>
               <Input
                 type="date"
+                max={todayKey}
                 value={paymentForm.paymentDate}
                 onChange={(e) => setPaymentForm((f) => ({ ...f, paymentDate: e.target.value }))}
               />
+              <p className="text-xs text-muted-foreground">Leave empty for today. An earlier date needs a note.</p>
             </div>
             <div className="space-y-2">
-              <Label>Notes (optional)</Label>
+              <Label>{isBackdated ? 'Note (required for a backdated payment)' : 'Notes (optional)'}</Label>
               <Input
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm((f) => ({ ...f, notes: e.target.value }))}

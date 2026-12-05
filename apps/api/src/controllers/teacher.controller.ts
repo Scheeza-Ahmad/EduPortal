@@ -9,6 +9,7 @@ import { checkAbsenceStreak } from '../jobs/absenceStreak';
 import { checkFullMarks, checkPerfectWeek, checkTopOfClass } from '../jobs/badgeAward';
 import { applyLeaveAttendance } from '../utils/leaveAttendance';
 import { notifyAnnouncementAudience, notifyAnnouncementRecipients } from '../utils/announcementNotify';
+import { subtractMoney } from '../utils/money';
 
 // ---------------------------------------------------------------
 // Shared helpers
@@ -899,7 +900,7 @@ export async function getFeeDefaulters(req: AuthRequest, res: Response): Promise
       studentName: f.student.name,
       className: f.student.studentProfile?.class.number ?? null,
       section: f.student.studentProfile?.class.section ?? null,
-      totalDue: f.totalDue - f.paidAmount,
+      totalDue: subtractMoney(f.totalDue, f.paidAmount),
       status: f.status,
     })),
   });

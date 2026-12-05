@@ -64,9 +64,13 @@ api.interceptors.response.use(
     // Transient failures (cold-start timeouts, connection resets, 5xx) — retry
     // once after a short delay before giving up, so a slow Supabase/Railway
     // wake-up doesn't surface as a hard error on the first request.
+    // Only reads are retried. A POST/PATCH/DELETE that timed out may already
+    // have been applied on the server (e.g. a fee payment), so sending it
+    // again could do it twice.
     const isNetworkOrServerError =
       error.code === 'ECONNABORTED' || error.message === 'Network Error' || (error.response?.status ?? 0) >= 500;
-    if (isNetworkOrServerError && originalRequest && !originalRequest._networkRetry) {
+    const isRead = (originalRequest?.method ?? 'get').toLowerCase() === 'get';
+    if (isNetworkOrServerError && isRead && originalRequest && !originalRequest._networkRetry) {
       originalRequest._networkRetry = true;
       await delay(1000);
       return api(originalRequest);

@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { Prisma, FeeStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, pktDateKey, pktDayStart } from '../utils/time';
+import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart } from '../utils/time';
+import { addMoney, money, percentOf, subtractMoney, toPaisa, fromPaisa } from '../utils/money';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -20,6 +21,9 @@ function requireSchoolId(req: AuthRequest, res: Response): string | null {
   }
   return schoolId;
 }
+
+/** Keeps money inside the DECIMAL(12,2) columns (a bigger value would be a 500). */
+const MAX_MONEY = 100_000_000;
 
 function isUniqueConstraintError(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
@@ -114,7 +118,7 @@ export async function upsertSchoolSettings(req: AuthRequest, res: Response): Pro
 
 const lateFeeRuleSchema = z.object({
   gracePeriodDays: z.number().int().min(0).optional(),
-  finePerPeriod: z.number().min(0).optional(),
+  finePerPeriod: z.number().min(0).max(MAX_MONEY).optional(),
   periodDays: z.number().int().min(1).optional(),
 });
 
@@ -300,7 +304,7 @@ export async function getFeeStructure(req: AuthRequest, res: Response): Promise<
 const createFeeStructureSchema = z.object({
   classNumber: z.number().int().min(1).max(10),
   monthYear: z.string().min(1).max(20), // e.g. "2024-09"
-  baseFee: z.number().min(0),
+  baseFee: z.number().min(0).max(MAX_MONEY),
   dueDate: z.coerce.date(),
 });
 
@@ -488,6 +492,10 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
     send(res, 404, undefined, 'Student fee not found');
     return;
   }
+  if (toPaisa(studentFee.paidAmount) > 0) {
+    send(res, 400, undefined, "A payment is already recorded for this fee, so its discount can't be changed.");
+    return;
+  }
 
   const policy = await prisma.discountPolicy.findFirst({
     where: { id: parsed.data.discountPolicyId, schoolId, isActive: true },
@@ -498,13 +506,14 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
   }
 
   const discountPercent = policy.discountPercent;
-  const discountAmount = (studentFee.baseFee * discountPercent) / 100;
-  const netPayable = studentFee.baseFee - discountAmount;
-  const totalDue = netPayable + studentFee.lateFine;
-  const status = computeFeeStatus(studentFee.paidAmount, totalDue, studentFee.dueDate);
+  const discountAmount = percentOf(studentFee.baseFee, discountPercent);
+  const netPayable = subtractMoney(studentFee.baseFee, discountAmount);
+  const totalDue = addMoney(netPayable, studentFee.lateFine);
+  const status = computeFeeStatus(0, totalDue, studentFee.dueDate);
 
-  const updated = await prisma.studentFee.update({
-    where: { id: studentFee.id },
+  // Only while still unpaid: a payment recorded a moment ago wins.
+  const { count } = await prisma.studentFee.updateMany({
+    where: { id: studentFee.id, paidAmount: 0 },
     data: {
       discountPolicyId: policy.id,
       discountPercent,
@@ -514,6 +523,11 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
       status,
     },
   });
+  if (count === 0) {
+    send(res, 409, undefined, "A payment was just recorded for this fee, so its discount can't be changed.");
+    return;
+  }
+  const updated = await prisma.studentFee.findUniqueOrThrow({ where: { id: studentFee.id } });
 
   await auditLog({
     userId: req.user!.userId,
@@ -532,31 +546,44 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
 // =================================================================
 
 const recordPaymentSchema = z.object({
-  amount: z.number().positive(),
-  paymentDate: z.coerce.date().optional(),
-  notes: z.string().max(500).optional(),
+  amount: z.number().positive().max(MAX_MONEY),
+  paymentDate: dateString.optional(),
+  notes: z.string().trim().max(500).optional(),
 });
 
-async function nextReceiptNumber(schoolId: string, year: number): Promise<string> {
-  // Retry loop guards against a race between the count() and the unique
-  // receiptNumber index if two payments are recorded at nearly the same time.
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const countThisYear = await prisma.feePayment.count({
-      where: {
-        schoolId,
-        paymentDate: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
-      },
-    });
-    const seq = String(countThisYear + 1 + attempt).padStart(4, '0');
-    const candidate = `RCP-${year}-${seq}`;
-    const existing = await prisma.feePayment.findUnique({ where: { receiptNumber: candidate } });
-    if (!existing) return candidate;
-  }
-  // Extremely unlikely fallback — timestamp-based suffix guarantees uniqueness.
-  return `RCP-${year}-${Date.now().toString().slice(-4)}`;
+class PaymentConflict extends Error {}
+
+/**
+ * Next receipt number for the year, e.g. RCP-2026-0042. The counter row is
+ * bumped with one atomic INSERT … ON CONFLICT inside the payment
+ * transaction (the row stays locked until it commits), so two payments can
+ * never get the same number and a rolled-back payment doesn't burn one.
+ * The first payment of a year starts after the highest number already used.
+ */
+async function nextReceiptNumber(tx: Prisma.TransactionClient, year: number): Promise<string> {
+  const rows = await tx.$queryRaw<{ last: number }[]>`
+    INSERT INTO "ReceiptCounter" ("year", "last")
+    VALUES (
+      ${year},
+      COALESCE((
+        SELECT MAX(CAST(SUBSTRING("receiptNumber" FROM '^RCP-[0-9]{4}-([0-9]+)$') AS INTEGER))
+        FROM "FeePayment"
+        WHERE "receiptNumber" LIKE ${`RCP-${year}-%`}
+      ), 0) + 1
+    )
+    ON CONFLICT ("year") DO UPDATE SET "last" = "ReceiptCounter"."last" + 1
+    RETURNING "last"`;
+  return `RCP-${year}-${String(rows[0].last).padStart(4, '0')}`;
+}
+
+async function paymentResponse(paymentId: string) {
+  const payment = await prisma.feePayment.findUniqueOrThrow({ where: { id: paymentId } });
+  const studentFee = await prisma.studentFee.findUniqueOrThrow({ where: { id: payment.studentFeeId } });
+  return { payment, studentFee };
 }
 
 // POST /api/finance/payments/:studentFeeId
+// Optional header Idempotency-Key: one value per "Record payment" action.
 export async function recordPayment(req: AuthRequest, res: Response): Promise<void> {
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
@@ -566,8 +593,19 @@ export async function recordPayment(req: AuthRequest, res: Response): Promise<vo
     send(res, 400, undefined, 'Invalid payment data');
     return;
   }
-  const { amount, notes } = parsed.data;
-  const paymentDate = parsed.data.paymentDate ?? new Date();
+  const { amount } = parsed.data;
+  const notes = parsed.data.notes || undefined;
+  const idempotencyKey = req.get('Idempotency-Key')?.trim().slice(0, 100) || undefined;
+
+  // Same action sent twice (double click, network retry): hand back the
+  // payment the first request recorded.
+  if (idempotencyKey) {
+    const previous = await prisma.feePayment.findUnique({ where: { idempotencyKey } });
+    if (previous && previous.schoolId === schoolId && previous.studentFeeId === req.params.studentFeeId) {
+      send(res, 200, await paymentResponse(previous.id));
+      return;
+    }
+  }
 
   const studentFee = await prisma.studentFee.findFirst({
     where: { id: req.params.studentFeeId, schoolId },
@@ -575,6 +613,38 @@ export async function recordPayment(req: AuthRequest, res: Response): Promise<vo
   if (!studentFee) {
     send(res, 404, undefined, 'Student fee not found');
     return;
+  }
+  if (studentFee.status === 'paid') {
+    send(res, 409, undefined, 'This fee is already fully paid.');
+    return;
+  }
+
+  // Payment date: a calendar day (PKT) from the day the fee was issued up
+  // to today. Today means "now"; an earlier day is a backdated entry, which
+  // needs a note saying why and is flagged in the audit log.
+  const now = new Date();
+  const todayKey = pktDateKey(now);
+  let paymentDate = now;
+  let backdated = false;
+  if (parsed.data.paymentDate) {
+    const chosen = parseDateOnly(parsed.data.paymentDate)!;
+    const chosenKey = chosen.toISOString().slice(0, 10);
+    if (chosenKey > todayKey) {
+      send(res, 400, undefined, "Payment date can't be in the future.");
+      return;
+    }
+    if (chosenKey < pktDateKey(studentFee.createdAt)) {
+      send(res, 400, undefined, "Payment date can't be before the fee was issued.");
+      return;
+    }
+    if (chosenKey < todayKey) {
+      if (!notes) {
+        send(res, 400, undefined, 'Add a note explaining why this payment is backdated.');
+        return;
+      }
+      backdated = true;
+      paymentDate = new Date(`${chosenKey}T12:00:00+05:00`); // midday PKT of that day
+    }
   }
 
   const lateFeeRule = await prisma.lateFeeRule.findUnique({ where: { schoolId } });
@@ -589,55 +659,85 @@ export async function recordPayment(req: AuthRequest, res: Response): Promise<vo
       const periodsLate = Math.floor(
         (daysLate - lateFeeRule.gracePeriodDays) / lateFeeRule.periodDays
       );
-      lateFine = periodsLate * lateFeeRule.finePerPeriod;
+      lateFine = fromPaisa(periodsLate * toPaisa(lateFeeRule.finePerPeriod));
     }
   }
 
-  const totalDue = studentFee.netPayable + lateFine;
+  const totalDue = addMoney(studentFee.netPayable, lateFine);
 
   // Only full settlement is accepted — no partial payments. Validated
   // against the freshly recalculated totalDue (net payable + this payment's
   // late fine), not the possibly-stale value already stored on the record.
-  // Float amounts compared with a small epsilon rather than strict equality.
-  const remaining = totalDue - studentFee.paidAmount;
-  if (Math.abs(amount - remaining) > 0.01) {
+  const remaining = subtractMoney(totalDue, studentFee.paidAmount);
+  if (toPaisa(amount) !== toPaisa(remaining)) {
     send(res, 400, undefined, `Full payment required. Amount must be exactly PKR ${remaining}`);
     return;
   }
 
-  const paidAmount = studentFee.paidAmount + amount;
+  const paidAmount = addMoney(studentFee.paidAmount, amount);
   const status = computeFeeStatus(paidAmount, totalDue, studentFee.dueDate);
+  const year = Number(pktDateKey(paymentDate).slice(0, 4));
 
-  const receiptNumber = await nextReceiptNumber(schoolId, paymentDate.getFullYear());
+  let paymentId: string;
+  try {
+    paymentId = await prisma.$transaction(async (tx) => {
+      // Applies only if nobody has paid this fee since we read it; a second
+      // click or a second staff member gets 0 rows and stops here.
+      const { count } = await tx.studentFee.updateMany({
+        where: { id: studentFee.id, paidAmount: studentFee.paidAmount, status: { not: 'paid' } },
+        data: { lateFine, totalDue, paidAmount, status },
+      });
+      if (count === 0) throw new PaymentConflict();
 
-  const [payment, updatedFee] = await prisma.$transaction([
-    prisma.feePayment.create({
-      data: {
-        studentFeeId: studentFee.id,
-        schoolId,
-        amount,
-        paymentDate,
-        receiptNumber,
-        recordedBy: req.user!.userId,
-        notes,
-      },
-    }),
-    prisma.studentFee.update({
-      where: { id: studentFee.id },
-      data: { lateFine, totalDue, paidAmount, status },
-    }),
-  ]);
+      const receiptNumber = await nextReceiptNumber(tx, year);
+      const payment = await tx.feePayment.create({
+        data: {
+          studentFeeId: studentFee.id,
+          schoolId,
+          amount: money(amount),
+          paymentDate,
+          receiptNumber,
+          recordedBy: req.user!.userId,
+          notes,
+          idempotencyKey,
+        },
+      });
+      return payment.id;
+    });
+  } catch (err) {
+    if ((isUniqueConstraintError(err) || err instanceof PaymentConflict) && idempotencyKey) {
+      // The same action raced itself and the other request won (it holds
+      // the fee row until it commits, so its payment is visible by now).
+      const previous = await prisma.feePayment.findUnique({ where: { idempotencyKey } });
+      if (previous && previous.schoolId === schoolId) {
+        send(res, 200, await paymentResponse(previous.id));
+        return;
+      }
+    }
+    if (err instanceof PaymentConflict) {
+      send(res, 409, undefined, 'This fee was just paid. Refresh to see the latest status.');
+      return;
+    }
+    throw err;
+  }
 
+  const result = await paymentResponse(paymentId);
   await auditLog({
     userId: req.user!.userId,
     action: 'FEE_PAYMENT_RECORDED',
     targetTable: 'FeePayment',
-    targetId: payment.id,
-    meta: { studentFeeId: studentFee.id, amount, receiptNumber },
+    targetId: paymentId,
+    meta: {
+      studentFeeId: studentFee.id,
+      amount: money(amount),
+      receiptNumber: result.payment.receiptNumber,
+      paymentDate: pktDateKey(paymentDate),
+      ...(backdated ? { backdated: true, notes } : {}),
+    },
     ip: req.ip,
   });
 
-  send(res, 201, { payment, studentFee: updatedFee });
+  send(res, 201, result);
 }
 
 // GET /api/finance/payments/receipt/:paymentId
@@ -738,10 +838,11 @@ async function computeStatsForMonth(schoolId: string, monthYear: string) {
   const byClassMap = new Map<number, ClassStat>();
   const statusCounts = { paid: 0, partial: 0, unpaid: 0, overdue: 0 };
 
+  // Summed in whole paisa, converted back at the end.
   for (const fee of studentFees) {
-    totalDue += fee.totalDue;
-    totalCollected += fee.paidAmount;
-    totalLateFine += fee.lateFine;
+    totalDue += toPaisa(fee.totalDue);
+    totalCollected += toPaisa(fee.paidAmount);
+    totalLateFine += toPaisa(fee.lateFine);
     if (fee.status === 'overdue') overdueCount += 1;
     statusCounts[fee.status] += 1;
 
@@ -752,23 +853,30 @@ async function computeStatsForMonth(schoolId: string, monthYear: string) {
       collected: 0,
       pending: 0,
     };
-    bucket.totalDue += fee.totalDue;
-    bucket.collected += fee.paidAmount;
-    bucket.pending += fee.totalDue - fee.paidAmount;
+    bucket.totalDue += toPaisa(fee.totalDue);
+    bucket.collected += toPaisa(fee.paidAmount);
+    bucket.pending += toPaisa(fee.totalDue) - toPaisa(fee.paidAmount);
     byClassMap.set(classNumber, bucket);
   }
 
   const totalPending = totalDue - totalCollected;
   const collectionRate = totalDue > 0 ? (totalCollected / totalDue) * 100 : 0;
-  const byClass = Array.from(byClassMap.values()).sort((a, b) => a.classNumber - b.classNumber);
+  const byClass = Array.from(byClassMap.values())
+    .sort((a, b) => a.classNumber - b.classNumber)
+    .map((c) => ({
+      ...c,
+      totalDue: fromPaisa(c.totalDue),
+      collected: fromPaisa(c.collected),
+      pending: fromPaisa(c.pending),
+    }));
 
   return {
-    totalDue,
-    totalCollected,
-    totalPending,
+    totalDue: fromPaisa(totalDue),
+    totalCollected: fromPaisa(totalCollected),
+    totalPending: fromPaisa(totalPending),
     overdueCount,
     collectionRate,
-    totalLateFine,
+    totalLateFine: fromPaisa(totalLateFine),
     byClass,
     statusCounts,
   };
@@ -999,19 +1107,19 @@ async function computeReportDetail(schoolId: string, monthYear: string): Promise
 
     const lastPayment = fee.payments[0] ?? null;
 
-    group.totalDue += fee.totalDue;
-    group.totalPaid += fee.paidAmount;
-    group.totalPending += fee.totalDue - fee.paidAmount;
+    group.totalDue = addMoney(group.totalDue, fee.totalDue);
+    group.totalPaid = addMoney(group.totalPaid, fee.paidAmount);
+    group.totalPending = addMoney(group.totalPending, subtractMoney(fee.totalDue, fee.paidAmount));
     group.studentCount += 1;
     group.students.push({
       name: fee.student.name,
       rollNo: profile?.rollNo ?? '—',
-      baseFee: fee.baseFee,
-      discount: fee.discountAmount,
-      netPayable: fee.netPayable,
-      lateFine: fee.lateFine,
-      totalDue: fee.totalDue,
-      paidAmount: fee.paidAmount,
+      baseFee: money(fee.baseFee),
+      discount: money(fee.discountAmount),
+      netPayable: money(fee.netPayable),
+      lateFine: money(fee.lateFine),
+      totalDue: money(fee.totalDue),
+      paidAmount: money(fee.paidAmount),
       status: fee.status,
       lastPaymentDate: lastPayment ? lastPayment.paymentDate.toISOString() : null,
       receiptNumber: lastPayment ? lastPayment.receiptNumber : null,

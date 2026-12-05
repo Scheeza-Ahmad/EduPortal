@@ -397,20 +397,26 @@ Status: DONE + TESTED (2026-12-05) — branch fix/phase-2-integrity.
 
 ----------------------------------------------------------------
 FIX PHASE 3 — FINANCE & MONEY SAFETY
-Status: PENDING
+Status: CODE DONE + TESTED (2026-12-05) — branch fix/phase-3-finance.
+        Tests: 27 API checks + browser double-click check on a local
+        test DB; old (main) API checked against the new DECIMAL columns
+        (still reads/writes fine, so DB can go first).
+        Supabase: finance tables backed up to
+        Desktop/eduportal-backups/finance-before-decimal-*.json; all
+        values fit DECIMAL(12,2) unchanged. db push still to run.
 ----------------------------------------------------------------
 
-  [ ] H1  recordPayment inside a DB transaction with a row lock /
+  [x] H1  recordPayment inside a DB transaction with a row lock /
           conditional update, so a fee can never be paid twice;
           idempotency key from the frontend.
-  [ ] H1  web/lib/api.ts: automatic retry only for GET requests,
+  [x] H1  web/lib/api.ts: automatic retry only for GET requests,
           never for POST / PATCH / DELETE.
-  [ ] M1  Money columns Float → Decimal (Prisma migration on
+  [x] M1  Money columns Float → Decimal (Prisma migration on
           Supabase — back up first).
-  [ ] M2  paymentDate cannot be in the future or before the fee was
+  [x] M2  paymentDate cannot be in the future or before the fee was
           issued; backdating needs a note and is audit-logged;
           discount cannot be applied to an already-paid fee.
-  [ ] M3  Receipt numbers from a safe sequence (no count+1 race).
+  [x] M3  Receipt numbers from a safe sequence (no count+1 race).
 
   Test:
     - Two "Record payment" clicks at once → exactly one payment.

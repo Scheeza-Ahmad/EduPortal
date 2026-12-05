@@ -71,18 +71,18 @@ enum FeeStatus {
 // ---------------------------------------------------------------
 
 model User {
-  id          String    @id @default(cuid())
-  name        String
-  email       String    @unique
-  password    String // bcrypt hash, never returned in API responses
-  role        Role
-  schoolId    String? // null for super_admin
-  isActive    Boolean   @default(true)
-  lastLoginAt DateTime?
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  password           String // bcrypt hash, never returned in API responses
+  role               Role
+  schoolId           String? // null for super_admin
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime?
   // Set when someone else knows this account's password (e.g. bulk-imported
   // students get a generated one). The user must pick their own password
   // before any other API call is allowed — see middleware/auth.ts.
-  mustChangePassword Boolean @default(false)
+  mustChangePassword Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -649,7 +649,7 @@ model LateFeeRule {
   id              String   @id @default(cuid())
   schoolId        String   @unique
   gracePeriodDays Int      @default(5)
-  finePerPeriod   Float    @default(1000)
+  finePerPeriod   Decimal  @default(1000) @db.Decimal(12, 2)
   periodDays      Int      @default(5)
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -662,7 +662,7 @@ model FeeStructure {
   schoolId    String
   classNumber Int
   monthYear   String // "2024-09"
-  baseFee     Float
+  baseFee     Decimal  @db.Decimal(12, 2)
   dueDate     DateTime
   createdAt   DateTime @default(now())
 
@@ -680,12 +680,12 @@ model StudentFee {
   schoolId         String
   discountPolicyId String?
   discountPercent  Float     @default(0)
-  baseFee          Float
-  discountAmount   Float     @default(0)
-  netPayable       Float
-  paidAmount       Float     @default(0)
-  lateFine         Float     @default(0)
-  totalDue         Float
+  baseFee          Decimal   @db.Decimal(12, 2)
+  discountAmount   Decimal   @default(0) @db.Decimal(12, 2)
+  netPayable       Decimal   @db.Decimal(12, 2)
+  paidAmount       Decimal   @default(0) @db.Decimal(12, 2)
+  lateFine         Decimal   @default(0) @db.Decimal(12, 2)
+  totalDue         Decimal   @db.Decimal(12, 2)
   status           FeeStatus @default(unpaid)
   dueDate          DateTime
   createdAt        DateTime  @default(now())
@@ -703,15 +703,19 @@ model StudentFee {
 }
 
 model FeePayment {
-  id            String   @id @default(cuid())
-  studentFeeId  String
-  schoolId      String
-  amount        Float
-  paymentDate   DateTime @default(now())
-  receiptNumber String   @unique
-  recordedBy    String
-  notes         String?
-  createdAt     DateTime @default(now())
+  id             String   @id @default(cuid())
+  studentFeeId   String
+  schoolId       String
+  amount         Decimal  @db.Decimal(12, 2)
+  paymentDate    DateTime @default(now())
+  receiptNumber  String   @unique
+  recordedBy     String
+  notes          String?
+  // Sent by the client once per "Record payment" action, so a repeated
+  // request (double click, retry) returns the first payment instead of
+  // recording a second one.
+  idempotencyKey String?  @unique
+  createdAt      DateTime @default(now())
 
   studentFee     StudentFee @relation(fields: [studentFeeId], references: [id])
   recordedByUser User       @relation("FeePayments", fields: [recordedBy], references: [id])
@@ -720,15 +724,22 @@ model FeePayment {
   @@index([schoolId])
 }
 
+/// Last receipt sequence number used per year (RCP-<year>-<seq>). Bumped
+/// atomically inside the payment transaction, replacing count()+1.
+model ReceiptCounter {
+  year Int @id
+  last Int
+}
+
 model FinanceReport {
   id            String    @id @default(cuid())
   schoolId      String
   monthYear     String
   submittedBy   String
-  totalDue      Float
-  totalPaid     Float
-  totalPending  Float
-  totalLateFine Float
+  totalDue      Decimal   @db.Decimal(12, 2)
+  totalPaid     Decimal   @db.Decimal(12, 2)
+  totalPending  Decimal   @db.Decimal(12, 2)
+  totalLateFine Decimal   @db.Decimal(12, 2)
   status        String    @default("draft")
   notes         String?
   meta          Json? // class-wise + per-student breakdown snapshot, see computeReportDetail()
