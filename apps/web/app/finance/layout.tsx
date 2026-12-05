@@ -8,6 +8,7 @@ import { Loader2, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
+import { useSessionGuard } from '@/lib/useSessionGuard';
 import { useLanguage } from '@/lib/LanguageContext';
 import { t } from '@/lib/translations';
 import { LogoutButton } from '@/components/logout-button';
@@ -33,12 +34,14 @@ const ALLOWED_ROLES = ['finance'];
 export default function FinanceLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { accessToken, user, setAuth, clearAuth } = useAuthStore();
+  const { user, clearAuth } = useAuthStore();
   const { language } = useLanguage();
   const { branding } = useBranding();
   const hasCustomBranding = branding.primaryColor !== defaultBranding.primaryColor;
   const isDark = useIsDarkMode();
-  const [checkingSession, setCheckingSession] = useState(true);
+  // Restores the session after a reload (real user from /refresh) or
+  // redirects to /login or /change-password.
+  const checkingSession = useSessionGuard();
   const [checkingSetup, setCheckingSetup] = useState(true);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -47,39 +50,6 @@ export default function FinanceLayout({ children }: { children: ReactNode }) {
     setPendingHref(null);
     setMobileNavOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    // Access token lives in memory only, so it's gone after a page refresh.
-    // Try a silent refresh using the httpOnly cookie before giving up and
-    // sending the user back to /login.
-    if (accessToken) {
-      setCheckingSession(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    api
-      .post('/api/auth/refresh')
-      .then((res) => {
-        if (cancelled) return;
-        const token = res.data?.data?.accessToken;
-        if (token) {
-          setAuth(token, user ?? { id: '', name: '', role: 'finance' });
-          setCheckingSession(false);
-        } else {
-          router.replace('/login');
-        }
-      })
-      .catch(() => {
-        if (!cancelled) router.replace('/login');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken]);
 
   // First-time setup gate: if this school hasn't configured SchoolSettings
   // yet, force the wizard before anything else in the portal is reachable.

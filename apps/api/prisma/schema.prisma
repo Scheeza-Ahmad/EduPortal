@@ -79,6 +79,10 @@ model User {
   schoolId    String? // null for super_admin
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
+  // Set when someone else knows this account's password (e.g. bulk-imported
+  // students get a generated one). The user must pick their own password
+  // before any other API call is allowed — see middleware/auth.ts.
+  mustChangePassword Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

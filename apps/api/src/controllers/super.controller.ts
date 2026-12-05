@@ -11,6 +11,7 @@ import { getStorageUsage } from '../utils/cloudinaryUsage';
 import { emailBadge, emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
 import { sendWelcomeEmail } from '../jobs/welcomeEmail';
 import { calculateSchoolHealthScores } from '../jobs/schoolHealthScore';
+import { emailSchema } from '../utils/email';
 
 // ---------------------------------------------------------------
 // GET /api/super/stats
@@ -450,7 +451,7 @@ export async function assignAdmin(req: AuthRequest, res: Response): Promise<void
 
 const createSchoolAdminSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
 });
 

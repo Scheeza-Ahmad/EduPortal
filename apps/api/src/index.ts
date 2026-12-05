@@ -25,6 +25,15 @@ import { startJobs } from './jobs';
 const app = express();
 const PORT = process.env.PORT ?? 4000;
 
+// On Railway every request reaches us through its proxy, so without this
+// req.ip is the proxy's address and every rate limit is shared by all users
+// at once. TRUST_PROXY is the number of proxy hops in front of the app
+// (Railway: 1). Only enabled in production: with no proxy in front, trusting
+// X-Forwarded-For would let any client fake its IP and dodge the limits.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
+}
+
 app.use(helmet());
 app.use(
   cors({

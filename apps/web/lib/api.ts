@@ -79,9 +79,20 @@ api.interceptors.response.use(
     // window.location.href reload of /login, which remounts the page and
     // resets its step state back to the role-select screen, masking the
     // "Incorrect email or password" message the login page is trying to show.
-    const isAuthEndpoint = /\/api\/auth\/(login|refresh|forgot-password|reset-password)/.test(
+    const isAuthEndpoint = /\/api\/auth\/(login|refresh|forgot-password|reset-password|change-password)/.test(
       originalRequest?.url ?? ''
     );
+
+    // The server refuses every call until a generated password is replaced.
+    // Send the user to the change-password screen instead of showing a
+    // generic "failed to load" error on each widget.
+    const errorCode = (error.response?.data as { code?: string } | undefined)?.code;
+    if (error.response?.status === 403 && errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      if (typeof window !== 'undefined' && window.location.pathname !== '/change-password') {
+        window.location.href = '/change-password';
+      }
+      return Promise.reject(error);
+    }
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;

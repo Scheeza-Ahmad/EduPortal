@@ -6,6 +6,8 @@ export interface AuthUser {
   name: string;
   role: string;
   schoolId?: string | null;
+  /** Account is still on a password someone else set (e.g. bulk import). */
+  mustChangePassword?: boolean;
 }
 
 interface AuthState {

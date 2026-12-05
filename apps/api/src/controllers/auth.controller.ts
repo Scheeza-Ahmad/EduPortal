@@ -8,6 +8,12 @@ import { send } from '../utils/response';
 import { sendEmail } from '../utils/mailer';
 import { AccessTokenPayload, AuthRequest } from '../middleware/auth';
 import { sendSuspiciousLoginAlert } from '../jobs/suspiciousLogin';
+import { emailSchema } from '../utils/email';
+import { getDummyHash } from '../utils/password';
+
+// Build the timing-safe dummy hash at startup, not on the first unknown-email
+// login (which would otherwise be noticeably slower than the rest).
+void getDummyHash();
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_PATH = '/api/auth';
@@ -60,14 +66,63 @@ function signRefreshToken(userId: string): string {
   } as jwt.SignOptions);
 }
 
-function refreshCookieOptions() {
+type SameSite = 'strict' | 'lax' | 'none';
+
+// In production the frontend (Vercel) and API (Railway) are usually on
+// different sites, and a SameSite=Strict/Lax cookie is never sent on a
+// cross-site fetch — /refresh would always fail and every page reload would
+// log the user out. So production defaults to SameSite=None (which browsers
+// only accept together with Secure). Locally both run on `localhost`, which
+// is same-site, so Strict works and doesn't need HTTPS.
+// COOKIE_SAMESITE overrides this, e.g. `strict` once the app and API share
+// one domain (app.school.pk + api.school.pk).
+function cookieSameSite(): SameSite {
+  const override = process.env.COOKIE_SAMESITE?.toLowerCase();
+  if (override === 'strict' || override === 'lax' || override === 'none') return override;
+  return process.env.NODE_ENV === 'production' ? 'none' : 'strict';
+}
+
+function baseCookieOptions() {
+  const sameSite = cookieSameSite();
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict' as const,
+    secure: sameSite === 'none' || process.env.NODE_ENV === 'production',
+    sameSite,
     path: REFRESH_COOKIE_PATH,
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   };
+}
+
+function refreshCookieOptions() {
+  return { ...baseCookieOptions(), maxAge: 7 * 24 * 60 * 60 * 1000 }; // 7 days
+}
+
+/**
+ * Exact (already lower-cased) match first; falls back to a case-insensitive
+ * match for accounts created before emails were normalised.
+ */
+async function findUserByEmail(email: string) {
+  const exact = await prisma.user.findUnique({ where: { email } });
+  if (exact) return exact;
+  return prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+}
+
+function publicUser(user: { id: string; name: string; role: string; schoolId: string | null; mustChangePassword: boolean }) {
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    schoolId: user.schoolId,
+    mustChangePassword: user.mustChangePassword,
+  };
+}
+
+function accessTokenFor(user: { id: string; role: string; schoolId: string | null; mustChangePassword: boolean }): string {
+  return signAccessToken({
+    userId: user.id,
+    role: user.role,
+    schoolId: user.schoolId,
+    ...(user.mustChangePassword ? { mustChangePassword: true } : {}),
+  });
 }
 
 async function issueRefreshToken(userId: string, res: Response): Promise<void> {
@@ -90,7 +145,7 @@ async function issueRefreshToken(userId: string, res: Response): Promise<void> {
 // ---------------------------------------------------------------
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(1),
 });
 
@@ -103,16 +158,15 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   const { email, password } = parsed.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.isActive) {
-    send(res, 401, undefined, 'Invalid credentials');
-    return;
-  }
+  const user = await findUserByEmail(email);
 
-  const passwordMatches = await bcrypt.compare(password, user.password);
-  if (!passwordMatches) {
-    const ip = req.ip || String(req.headers['x-forwarded-for'] ?? 'unknown');
-    recordFailedLogin(ip, email);
+  // Always run one bcrypt compare, even for an unknown or deactivated
+  // account, so the response time doesn't reveal which emails exist.
+  const passwordMatches = await bcrypt.compare(password, user?.password ?? (await getDummyHash()));
+
+  if (!user || !user.isActive || !passwordMatches) {
+    // req.ip is the real client IP once `trust proxy` is set (see index.ts).
+    recordFailedLogin(req.ip ?? 'unknown', email);
     send(res, 401, undefined, 'Invalid credentials');
     return;
   }
@@ -122,11 +176,7 @@ export async function login(req: Request, res: Response): Promise<void> {
     data: { lastLoginAt: new Date() },
   });
 
-  const accessToken = signAccessToken({
-    userId: user.id,
-    role: user.role,
-    schoolId: user.schoolId,
-  });
+  const accessToken = accessTokenFor(user);
 
   await issueRefreshToken(user.id, res);
 
@@ -184,7 +234,7 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   send(res, 200, {
     accessToken,
-    user: { id: user.id, name: user.name, role: user.role, schoolId: user.schoolId },
+    user: publicUser(user),
     branding: branding ?? null,
     features: features ?? null,
   });
@@ -203,7 +253,9 @@ export async function logout(req: Request, res: Response): Promise<void> {
     });
   }
 
-  res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
+  // Must match the attributes the cookie was set with, or a SameSite=None
+  // cookie isn't cleared.
+  res.clearCookie(REFRESH_COOKIE_NAME, baseCookieOptions());
   send(res, 200, { message: 'Logged out' });
 }
 
@@ -247,13 +299,9 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   });
   await issueRefreshToken(user.id, res);
 
-  const accessToken = signAccessToken({
-    userId: user.id,
-    role: user.role,
-    schoolId: user.schoolId,
-  });
-
-  send(res, 200, { accessToken });
+  // The user comes back too: the access token lives in memory only, so after
+  // a page reload this is how the portal learns who is signed in.
+  send(res, 200, { accessToken: accessTokenFor(user), user: publicUser(user) });
 }
 
 // ---------------------------------------------------------------
@@ -261,7 +309,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 // ---------------------------------------------------------------
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
 });
 
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
@@ -272,7 +320,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
   }
 
   const { email } = parsed.data;
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findUserByEmail(email);
 
   // Always respond the same way — don't reveal whether the email exists.
   if (user && user.isActive) {
@@ -302,7 +350,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
 // ---------------------------------------------------------------
 
 const resetPasswordSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   otp: z.string().length(6),
   newPassword: z.string().min(8),
 });
@@ -316,7 +364,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
 
   const { email, otp, newPassword } = parsed.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findUserByEmail(email);
   if (!user) {
     send(res, 400, undefined, 'Invalid or expired code');
     return;
@@ -341,11 +389,78 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   const hashedPassword = await bcrypt.hash(newPassword, 12);
 
   await prisma.$transaction([
-    prisma.user.update({ where: { id: user.id }, data: { password: hashedPassword } }),
+    // The user chose this password themselves, so any pending forced change
+    // is satisfied.
+    prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword, mustChangePassword: false },
+    }),
     prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { used: true } }),
   ]);
 
   send(res, 200, { message: 'Password reset successful' });
+}
+
+// ---------------------------------------------------------------
+// POST /api/auth/change-password
+// ---------------------------------------------------------------
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+});
+
+export async function changePassword(req: AuthRequest, res: Response): Promise<void> {
+  const parsed = changePasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    send(res, 400, undefined, 'New password must be at least 8 characters');
+    return;
+  }
+  const { currentPassword, newPassword } = parsed.data;
+
+  // An impersonation token must never be able to change the real user's
+  // password.
+  if (req.user!.impersonatedBy) {
+    send(res, 403, undefined, 'Password cannot be changed while impersonating');
+    return;
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
+  if (!user || !user.isActive) {
+    send(res, 401, undefined, 'User no longer active');
+    return;
+  }
+
+  if (!(await bcrypt.compare(currentPassword, user.password))) {
+    send(res, 400, undefined, 'Current password is incorrect');
+    return;
+  }
+  if (await bcrypt.compare(newPassword, user.password)) {
+    send(res, 400, undefined, 'New password must be different from the current one');
+    return;
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const u = await tx.user.update({
+      where: { id: user.id },
+      data: { password: await bcrypt.hash(newPassword, 12), mustChangePassword: false },
+    });
+    // Sign out every other session that knew the old password; this one
+    // gets a fresh refresh token below.
+    await tx.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return u;
+  });
+
+  await issueRefreshToken(updated.id, res);
+
+  await prisma.auditLog.create({
+    data: { userId: updated.id, action: 'PASSWORD_CHANGE', targetTable: 'User', targetId: updated.id, ip: req.ip },
+  });
+
+  send(res, 200, { accessToken: accessTokenFor(updated), user: publicUser(updated) });
 }
 
 // Re-export type for routes that need req.user typing.

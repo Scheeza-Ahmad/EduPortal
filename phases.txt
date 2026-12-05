@@ -2,9 +2,31 @@
   SCHOOL MANAGEMENT PORTAL — DEVELOPMENT PHASES
   Project: EduPortal (Demo)
   Prepared for: Scheeza Ahmad | Team S26CS044
-  Last updated: 2026-08-28
+  Last updated: 2026-12-05
   Mode: Demo school | Free tier | End-to-end
 ================================================================
+
+----------------------------------------------------------------
+CURRENT STATUS (2026-12-05)
+----------------------------------------------------------------
+
+  Original build (Phases 0–7 below):
+    - Phases 0, 1, 2, 3, 4, 6 ... BUILT
+    - Phase 5 (Parent) ......... REMOVED (parent portal dropped)
+    - Phase 7 (Testing/Deploy) . NOT DONE — merged into Fix Phase 10
+    - Extra modules built beyond the plan: Coordinator role,
+      Finance role (fees, payments, receipts, reports), wing reports,
+      staff leaves, monthly teacher reports.
+
+  A full audit on 2026-12-05 found 5 critical, 8 high, 12 medium,
+  6 low issues and 10 design findings. They are split into
+  FIX PHASES 1–10 (see "AUDIT FIX PHASES" section further down).
+
+  Rule: one fix phase at a time. A phase is finished only when every
+  item is done AND its "Test" checklist passes. Then the next phase.
+
+  >>> ACTIVE: FIX PHASE 1 — Critical auth & login fixes
+      (code done + tested; waiting for Supabase restore + db push)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -38,7 +60,7 @@ Deliverables:
 ----------------------------------------------------------------
 PHASE 1 — AUTHENTICATION & SUPER ADMIN
 Duration: Weeks 2–4
-Status: CURRENT
+Status: BUILT (issues tracked in Fix Phases 1, 4, 5)
 ----------------------------------------------------------------
 
 Security Measures (applied in this phase, used throughout):
@@ -256,6 +278,293 @@ Duration: Weeks 16–17
     - README with setup instructions
 
 ================================================================
+AUDIT FIX PHASES (from audit of 2026-12-05)
+================================================================
+
+  Order: bugs first (Fix Phases 1–6), then redesign + transitions
+  (Fix Phases 7–9), then tests, CI and docs (Fix Phase 10).
+  Issue IDs (C1, H3, M4, D2 ...) match the audit report:
+  https://claude.ai/artifact/D9nU57LcRxMn5yDmvdwcqA
+
+  Severity key: C = critical, H = high, M = medium, L = low,
+                D = design finding
+
+----------------------------------------------------------------
+FIX PHASE 1 — CRITICAL AUTH & LOGIN FIXES
+Status: CODE DONE + TESTED (2026-12-05) — one blocker before deploy:
+        `npx prisma db push` on Supabase (adds User.mustChangePassword).
+        Tried 2026-12-05: Supabase answers "tenant/user not found" —
+        project is paused/deleted. Restore it in the Supabase dashboard
+        (or paste the new connection string), then run db push BEFORE
+        deploying this API, or login will fail.
+----------------------------------------------------------------
+
+  Why first: without these, nobody can stay logged in on the
+  deployed site, and students can log in as each other.
+
+  [x] C1  Bulk-imported students: random password instead of
+          Student@<rollNo>; add mustChangePassword flag and force a
+          password change on first login (new "Change password"
+          screen + POST /api/auth/change-password).
+          Also applied to single "Add student" (form no longer pre-fills
+          Student@rollNo) and to CSV import. Import result now shows the
+          temporary passwords once, with "Copy all".
+  [x] C2  Refresh cookie works across Vercel ↔ Railway:
+          SameSite=None + Secure in production (keep Strict/Lax on
+          localhost), override with COOKIE_SAMESITE. Refresh/logout
+          reject foreign Origins (CSRF guard).
+          NOTE: Safari (and Chrome in future) can block third-party
+          cookies even with SameSite=None. Long-term fix: put app + API
+          on one domain (app.x.pk + api.x.pk), then COOKIE_SAMESITE=strict.
+  [x] C3  app.set('trust proxy', 1) so rate limits see the real
+          client IP on Railway (production only; TRUST_PROXY env).
+  [x] H3  Separate limiters: login keyed by IP + email, only failed
+          attempts counted (skipSuccessfulRequests); forgot-password
+          and reset-password get their own limiters.
+  [x] H6  /api/auth/refresh also returns the user {id, name, role,
+          schoolId}; all 6 portal layouts use it instead of the fake
+          'school_admin' placeholder user (shared lib/useSessionGuard.ts).
+  [x] M8  Emails lower-cased + trimmed on create, update and login.
+  [x] L4  Login does a dummy bcrypt compare for unknown emails
+          (same response time either way).
+
+  Test:
+    - Login / logout / reload page stays signed in (local + prod
+      cookie settings checked).
+    - Bulk import → new student must change password before using
+      the portal; old Student@<rollNo> pattern gone.
+    - 5 wrong passwords for one email locks only that email/IP;
+      other users still log in.
+    - Teacher opening /admin after a reload is redirected.
+    - "Ali@X.com" and "ali@x.com" log into the same account.
+    - typecheck + lint + build pass.
+
+  Results (2026-12-05), API run against a throwaway Docker Postgres:
+    - 29/29 e2e checks passed in production mode, 29/29 in development
+      mode, + single "Add student" check passed.
+    - typecheck (api, web) pass; web lint 0 warnings; api lint 2 old
+      warnings (Fix Phase 6); api build + web build pass.
+    - Also fixed: apps/api/tsconfig.json used moduleResolution "node"
+      (node10), an error in VS Code's TypeScript 6 → now "node16".
+
+  Browser check — automated with Playwright (14/14 passed):
+    1. Log in as admin, reload the page → still signed in, real name
+       shows in the header.
+    2. Bulk-import 2 students → temporary passwords table + Copy all.
+    3. Log in as one of them → "Set your own password" screen; after
+       saving, the student portal opens.
+    4. Log in as a teacher, open /admin → redirected to /teacher.
+
+----------------------------------------------------------------
+FIX PHASE 2 — ATTENDANCE, SUBMISSIONS & TIMEZONE (DATA INTEGRITY)
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] C5  autoAttendance: skip Saturday/Sunday and holidays from
+          the academic calendar, skip deactivated students, and stop
+          auto-marking "present" — notify the class teacher instead
+          (or mark "not marked"). Decision needed at phase start.
+  [ ] H4  All cron jobs run with timezone 'Asia/Karachi'. One shared
+          PKT date helper on the API ("today" in PKT) and one on the
+          web (display + default dates). Teacher attendance page
+          default date fixed.
+  [ ] H5  Due date checked at submit time (not only by the hourly
+          lock job); isLate set correctly; extending a due date
+          unlocks the activity.
+  [ ] H7  markAttendance accepts only students of that class.
+  [ ] M4  Roll number unique per class (DB constraint + friendly
+          error); "section full" counts only active students.
+  [ ] M10 totalMarks cannot go below an existing grade; timetable
+          slot subject must belong to that class.
+  [ ] M12 Dates validated in Zod (invalid date → 400, not 500).
+
+  Test:
+    - Auto-attendance does nothing on a Sunday / holiday.
+    - Submitting 1 minute after the due date is rejected.
+    - Extending a due date re-opens submissions.
+    - Attendance for a student of another class is rejected.
+    - Duplicate roll number in a class is rejected with a clear
+      message.
+
+----------------------------------------------------------------
+FIX PHASE 3 — FINANCE & MONEY SAFETY
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] H1  recordPayment inside a DB transaction with a row lock /
+          conditional update, so a fee can never be paid twice;
+          idempotency key from the frontend.
+  [ ] H1  web/lib/api.ts: automatic retry only for GET requests,
+          never for POST / PATCH / DELETE.
+  [ ] M1  Money columns Float → Decimal (Prisma migration on
+          Supabase — back up first).
+  [ ] M2  paymentDate cannot be in the future or before the fee was
+          issued; backdating needs a note and is audit-logged;
+          discount cannot be applied to an already-paid fee.
+  [ ] M3  Receipt numbers from a safe sequence (no count+1 race).
+
+  Test:
+    - Two "Record payment" clicks at once → exactly one payment.
+    - Fee totals add up exactly (no 0.000001 rounding).
+    - Future payment date rejected; discount on paid fee rejected.
+
+----------------------------------------------------------------
+FIX PHASE 4 — AUTH HARDENING & ACCOUNT SAFETY
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] H2  Password reset (and password change) revokes all refresh
+          tokens of that user; OTP is invalidated after 5 wrong
+          tries.
+  [ ] H8  Welcome emails no longer contain the plain password —
+          they carry a one-time "set your password" link/code
+          (works with the C1 forced-change flow).
+  [ ] M7  Refresh-token reuse detection: reusing a rotated token
+          revokes all of that user's sessions.
+  [ ] M11 Bulk import requires real emails (or marks accounts as
+          "no email" and skips welcome email / forgot-password).
+  [ ] L2  Impersonation cannot target another super_admin; decide:
+          build a UI for it or remove the endpoint.
+
+  Test:
+    - After password reset, an old session gets logged out.
+    - 6th wrong OTP → code no longer works.
+    - Reused refresh token → all sessions of that user end.
+
+----------------------------------------------------------------
+FIX PHASE 5 — BACKUP, UPLOADS & EMAIL SAFETY
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] C4  Real backup: export all tables (JSON via Prisma, or
+          pg_dump if available on Railway), compress, upload to
+          Cloudinary (raw) — manual button + Sunday job. Email says
+          "success" only when the file actually exists, with its
+          size and link. Restore steps documented.
+  [ ] M5  /api/upload: allow-list of file types (pdf, doc/docx,
+          ppt/pptx, xls/xlsx, jpg, png, zip) and per-role size caps;
+          reject html / svg / exe.
+  [ ] M6  Escape every user-entered value (names, titles, messages)
+          in email HTML templates.
+
+  Test:
+    - Backup button → a downloadable backup file appears in
+      Cloudinary; restore test on a scratch database.
+    - Uploading .html / .svg / .exe is rejected.
+    - Announcement titled <b>x</b> shows as plain text in email.
+
+----------------------------------------------------------------
+FIX PHASE 6 — FRONTEND BUGS & CLEANUP
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] M9  Admin dashboard / layout call wing-reports and at-risk
+          only when those features are enabled.
+  [ ] L6  Branding cache keyed per school; super-admin preview no
+          longer overwrites the shared login branding.
+  [ ] L1  CLAUDE.md updated to the real roles, routes, jobs, schema.
+          Parent leftovers removed (/api/admin/parents routes,
+          createParent, linkParentChildren) — keep DB enum value
+          unless a migration is planned.
+  [ ] L5  Commit the jobs/registry.ts expected-jobs update.
+  [ ]     Fix the 2 ESLint warnings (unused _password).
+
+  Test:
+    - Coordinator feature off → admin dashboard shows no error.
+    - Two schools' branding don't leak into each other on one PC.
+    - typecheck + lint (0 warnings) + build pass.
+
+----------------------------------------------------------------
+FIX PHASE 7 — DESIGN FOUNDATION ("school register" direction)
+Status: PENDING — design direction to be confirmed at phase start
+----------------------------------------------------------------
+
+  Palette:  paper #F6F7F9, ink #1E2A44, ink-blue primary #2F5D9E
+            (replaced by school brand colour when set), marigold
+            #E0A526 (due / attention), red-pen #C23B2A (absent /
+            overdue / errors), slate #5B6577 (secondary text).
+  Type:     Bricolage Grotesque (headings), Public Sans (body,
+            tabular numbers), Noto Nastaliq Urdu (Urdu mode).
+            Scale 12 / 14 / 16 / 20 / 28 / 40.
+
+  [ ] D1  Design tokens as CSS variables (light + dark); remove the
+          334 hard-coded colour classes; Button / Badge / nav use
+          the brand variables so school branding reaches everything.
+  [ ] D2  One shared AppShell (sidebar + header + mobile nav) used
+          by all 6 portals instead of 6 copied layouts.
+  [ ] D7  Fonts + type scale applied app-wide.
+  [ ] D9  Accessibility basics: aria-labels on icon buttons,
+          keyboard-closable mobile nav, visible 2px focus rings,
+          colour contrast AA.
+
+  Test:
+    - Every portal uses the same shell; changing school brand
+      colour updates buttons, nav, badges.
+    - Keyboard-only walkthrough of nav + dialogs.
+    - Light + dark mode screenshots of each portal reviewed.
+
+----------------------------------------------------------------
+FIX PHASE 8 — PAGE REDESIGN
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] D6  Single-step login (no role picker; school logo + name;
+          user lands in the right portal automatically).
+  [ ] D4  Skeleton loaders replace all 42 "Loading..." texts;
+          clear empty and error states.
+  [ ] D3  Charts use theme colours (readable in dark mode, follow
+          branding).
+  [ ] D5  Lucide icons replace all emoji icons.
+  [ ] D10 All dates shown in PKT with one consistent format.
+  [ ]     Dashboards lead with today's most useful item:
+          admin = today's attendance, teacher = classes + ungraded
+          work, student = what's due next, finance = today's
+          collections, coordinator = pending reports.
+
+  Test:
+    - Every page checked on desktop + mobile width (375px).
+    - No emoji icons, no "Loading..." text left (grep).
+
+----------------------------------------------------------------
+FIX PHASE 9 — TRANSITIONS & MOTION
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] D8  Page change: content fades + rises 4px over 160ms
+          (app/*/template.tsx).
+  [ ]     Sidebar active highlight slides to the clicked item.
+  [ ]     Dialogs / sheets scale + fade (tailwindcss-animate).
+  [ ]     List rows animate in on add, out on remove; save buttons
+          show a short check-mark confirmation.
+  [ ]     All motion disabled under prefers-reduced-motion.
+
+  Test:
+    - Motion feels quick (no transition > 250ms).
+    - With OS "reduce motion" on, nothing animates.
+
+----------------------------------------------------------------
+FIX PHASE 10 — TESTS, CI & DOCS (replaces original Phase 7)
+Status: PENDING
+----------------------------------------------------------------
+
+  [ ] L3  Separate test database (Supabase branch or local
+          Postgres) so tests never touch real data or send email.
+  [ ] L3  API tests (Jest + Supertest): auth, RBAC, school
+          isolation, payments, attendance, submissions.
+  [ ] L3  E2E smoke tests (Playwright): login + main flow per role.
+  [ ] L3  CI: run on push + PR; add build step for web and api.
+  [ ]     Prisma migrations are out of date (only 5, from Aug 2026;
+          finance/settings models were added with `db push`). Baseline
+          a fresh migration so deploys are reproducible.
+  [ ]     Deployment checklist (Vercel + Railway env vars, cookie
+          domain, trust proxy, cron timezone).
+  [ ]     README + CLAUDE.md final update.
+
+  Test:
+    - CI green on main.
+    - Fresh deploy: login, reload, each role's main flow works.
+
+================================================================
 TECH STACK — FREE TIER FINAL
 ================================================================
 
@@ -325,11 +634,15 @@ Phase 5 — Parent:
 ROLE BUILD ORDER
 ================================================================
 
-  1. Super Admin     Phase 1  ← CURRENT
-  2. School Admin    Phase 2
-  3. Teacher         Phase 3
-  4. Student         Phase 4
-  5. Parent          Phase 5
+  1. Super Admin     Phase 1  (built)
+  2. School Admin    Phase 2  (built)
+  3. Teacher         Phase 3  (built)
+  4. Student         Phase 4  (built)
+  5. Parent          Phase 5  (removed)
+  +  Coordinator     (built, extra)
+  +  Finance         (built, extra)
+
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 1 active)
 
 ================================================================
 END OF FILE

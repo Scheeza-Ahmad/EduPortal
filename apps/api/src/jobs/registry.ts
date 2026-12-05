@@ -10,12 +10,15 @@ export const EXPECTED_JOBS = [
   'performanceSnapshot',
   'dueDateReminder',
   'weeklyDigest',
-  'monthlyProgress',
   'weeklyPlatformSummary',
   'inactiveTeacherAlert',
   'schoolHealthScore',
   'systemHealthCheck',
   'inactiveSchoolAlert',
+  'reportSubmissionReminder',
+  'coordinatorWeeklyAlert',
+  'wingPerformanceEmail',
+  'autoAttendance',
 ];
 
 const registered = new Set<string>();

@@ -16,7 +16,7 @@ import { ROLE_HOME } from '@/lib/roleHome';
 
 interface LoginResponse {
   accessToken: string;
-  user: { id: string; name: string; role: string; schoolId: string | null };
+  user: { id: string; name: string; role: string; schoolId: string | null; mustChangePassword?: boolean };
   branding: Branding | null;
   features: Partial<SchoolFeatures> | null;
 }
@@ -201,6 +201,13 @@ export default function LoginPage() {
         if (loginFeatures) {
           setFeatures({ ...defaultFeatures, ...loginFeatures });
         }
+      }
+
+      // A generated/temporary password has to be replaced before the
+      // portal (or any API call) is usable.
+      if (user.mustChangePassword) {
+        router.push('/change-password');
+        return;
       }
 
       // The role picked in Step 1 is purely for theming — the backend's

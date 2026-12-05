@@ -10,6 +10,8 @@ import { sendWelcomeEmail } from '../jobs/welcomeEmail';
 import { buildReportCard } from '../services/reportCard';
 import { applyLeaveAttendance } from '../utils/leaveAttendance';
 import { notifyAnnouncementAudience, notifyAnnouncementRecipients } from '../utils/announcementNotify';
+import { emailSchema, normalizeEmail } from '../utils/email';
+import { generateTempPassword } from '../utils/password';
 
 // ---------------------------------------------------------------
 // Shared helpers
@@ -280,7 +282,7 @@ export async function getStudents(req: AuthRequest, res: Response): Promise<void
 
 const createStudentSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
   classId: z.string().min(1),
   rollNo: z.string().min(1),
@@ -321,6 +323,9 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
         name,
         email,
         password: hashedPassword,
+        // The admin chose (or was shown) this password, so the student
+        // replaces it on first sign-in.
+        mustChangePassword: true,
         role: 'student',
         schoolId,
         studentProfile: {
@@ -371,7 +376,7 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
 
 const updateStudentSchema = z.object({
   name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  email: emailSchema.optional(),
   classId: z.string().min(1).optional(),
   rollNo: z.string().min(1).optional(),
   dob: z.string().optional(),
@@ -535,7 +540,8 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const { name, email, password, classId, rollNo, dob, phone, address } = row;
+    const { name, password, classId, rollNo, dob, phone, address } = row;
+    const email = row.email ? normalizeEmail(row.email) : '';
 
     if (!name || !email || !password || !classId || !rollNo) {
       errors.push({ row: i + 2, email: email ?? '', error: 'Missing required field' });
@@ -558,6 +564,9 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
           name,
           email,
           password: hashedPassword,
+          // The admin typed this password into the CSV, so the student must
+          // replace it on first sign-in.
+          mustChangePassword: true,
           role: 'student',
           schoolId,
           studentProfile: {
@@ -685,7 +694,11 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
     if (await prisma.user.findUnique({ where: { email } })) {
       email = `student${rollNo}@${schoolDomain}.edu`;
     }
-    const password = `Student@${rollNo}`;
+    // Random per student. The old `Student@<rollNo>` pattern let any
+    // student sign in as a classmate. The admin sees this once in the
+    // import result (to print and hand out); the student must change it on
+    // first sign-in.
+    const password = generateTempPassword();
 
     try {
       const hashedPassword = await bcrypt.hash(password, 12);
@@ -695,6 +708,7 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
           name,
           email,
           password: hashedPassword,
+          mustChangePassword: true,
           role: 'student',
           schoolId,
           studentProfile: { create: { classId, rollNo } },
@@ -762,7 +776,7 @@ export async function getTeachers(req: AuthRequest, res: Response): Promise<void
 
 const createTeacherSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
   wing: z.enum(['junior', 'senior', 'both']),
   subjectIds: z.array(z.string()).optional(),
@@ -835,7 +849,7 @@ export async function createTeacher(req: AuthRequest, res: Response): Promise<vo
 
 const updateTeacherSchema = z.object({
   name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  email: emailSchema.optional(),
   subjectIds: z.array(z.string()).optional(),
 });
 
@@ -2340,7 +2354,7 @@ export async function getParents(req: AuthRequest, res: Response): Promise<void>
 
 const createParentSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
   studentIds: z.array(z.string()).optional(), // StudentProfile ids to link
 });
@@ -2582,7 +2596,7 @@ const createCoordinatorSchema = z
   .object({
     userId: z.string().optional(),
     name: z.string().min(1).optional(),
-    email: z.string().email().optional(),
+    email: emailSchema.optional(),
     password: z.string().min(8).optional(),
     coordinatorWing: z.enum(['junior', 'senior']),
   })
@@ -2851,7 +2865,7 @@ export async function rejectWingReport(req: AuthRequest, res: Response): Promise
 
 const createFinanceUserSchema = z.object({
   name: z.string().min(1).max(120),
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
 });
 
@@ -2920,7 +2934,7 @@ export async function getFinanceUsers(req: AuthRequest, res: Response): Promise<
 
 const updateFinanceUserSchema = z.object({
   name: z.string().min(1).max(120).optional(),
-  email: z.string().email().optional(),
+  email: emailSchema.optional(),
   password: z.string().min(8).optional(),
 });
 

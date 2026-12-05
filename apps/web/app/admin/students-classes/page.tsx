@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { AxiosError } from 'axios';
 import { api, fetcher } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { generateTempPassword } from '@/lib/tempPassword';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -109,10 +110,6 @@ const EMPTY_STUDENT_FORM: StudentForm = {
 
 /** Random 4-digit suffix used when there's no roll number yet to derive a
  * password from (e.g. the name/roll fields haven't been filled in). */
-function randomDigits(n: number): string {
-  return String(Math.floor(Math.random() * 10 ** n)).padStart(n, '0');
-}
-
 const JUNIOR_NUMBERS = [1, 2, 3, 4, 5];
 const SENIOR_NUMBERS = [6, 7, 8, 9, 10];
 const SECTION_LETTERS = ['A', 'B', 'C'] as const;
@@ -414,8 +411,11 @@ export default function StudentsClassesPage() {
       if (!studentAutoTouched.email) {
         next.email = `${slug}@${schoolDomain}.edu`;
       }
-      if (!studentAutoTouched.password) {
-        next.password = f.rollNo ? `Student@${f.rollNo}` : `Stu@${randomDigits(4)}`;
+      // Random, not derived from the roll number — a predictable password
+      // lets classmates sign in as each other. Generated once per dialog;
+      // the student must change it on first sign-in.
+      if (!studentAutoTouched.password && !f.password) {
+        next.password = generateTempPassword();
       }
       return next;
     });
@@ -549,7 +549,7 @@ export default function StudentsClassesPage() {
         return {
           name,
           email: `${slug}@${schoolDomain}.edu`,
-          password: `Student@${rollNo}`,
+          password: 'Generated on import',
           rollNo,
         };
       });
@@ -1156,8 +1156,9 @@ export default function StudentsClassesPage() {
               />
               <p className="text-xs text-muted-foreground">
                 Names are sorted alphabetically and given roll numbers continuing from the last one
-                already used in this section. Email is {'{firstname.lastname}'}@{schoolDomain}.edu and
-                password is Student@{'{rollNo}'} — both editable after import.
+                already used in this section. Email is {'{firstname.lastname}'}@{schoolDomain}.edu. Each
+                student gets a random temporary password, shown once after import, and must
+                change it on first sign-in.
               </p>
             </div>
 
@@ -1203,6 +1204,52 @@ export default function StudentsClassesPage() {
                 <p className="font-medium text-green-600">
                   {bulkResult.created.length} student(s) created successfully.
                 </p>
+                {bulkResult.created.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground">
+                        Copy or print these now. The temporary passwords are not shown again, and
+                        each student must change theirs on first sign-in.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          copyToClipboard(
+                            ['Roll No\tName\tEmail\tTemporary password']
+                              .concat(bulkResult.created.map((c) => `${c.rollNo}\t${c.name}\t${c.email}\t${c.password}`))
+                              .join('\n')
+                          )
+                        }
+                      >
+                        Copy all
+                      </Button>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="h-8 text-xs">Roll No</TableHead>
+                            <TableHead className="h-8 text-xs">Name</TableHead>
+                            <TableHead className="h-8 text-xs">Email</TableHead>
+                            <TableHead className="h-8 text-xs">Temporary password</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {bulkResult.created.map((c) => (
+                            <TableRow key={c.rollNo}>
+                              <TableCell className="py-1 text-xs">{c.rollNo}</TableCell>
+                              <TableCell className="py-1 text-xs">{c.name}</TableCell>
+                              <TableCell className="py-1 text-xs">{c.email}</TableCell>
+                              <TableCell className="py-1 font-mono text-xs">{c.password}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
                 {bulkResult.failed.length > 0 && (
                   <div className="mt-2 space-y-1">
                     <p className="font-medium text-destructive">
