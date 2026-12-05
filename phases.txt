@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 1 — Critical auth & login fixes
-      (code done + tested; waiting for Supabase restore + db push)
+  >>> ACTIVE: FIX PHASE 3 — Finance & money safety
+      (Fix Phase 1 DONE + on main; Fix Phase 2 DONE on its branch)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -291,12 +291,11 @@ AUDIT FIX PHASES (from audit of 2026-12-05)
 
 ----------------------------------------------------------------
 FIX PHASE 1 — CRITICAL AUTH & LOGIN FIXES
-Status: CODE DONE + TESTED (2026-12-05) — one blocker before deploy:
-        `npx prisma db push` on Supabase (adds User.mustChangePassword).
-        Tried 2026-12-05: Supabase answers "tenant/user not found" —
-        project is paused/deleted. Restore it in the Supabase dashboard
-        (or paste the new connection string), then run db push BEFORE
-        deploying this API, or login will fail.
+Status: DONE (2026-12-05) — tested, merged to main (e378a26).
+        Supabase restored; `db push` applied (adds User.mustChangePassword
+        and also synced older drift: redundant indexes dropped, unused
+        FeeCategory enum dropped, FKs re-created — data checked first,
+        no rows lost). All 7 existing students set to mustChangePassword.
 ----------------------------------------------------------------
 
   Why first: without these, nobody can stay logged in on the
@@ -357,26 +356,36 @@ Status: CODE DONE + TESTED (2026-12-05) — one blocker before deploy:
 
 ----------------------------------------------------------------
 FIX PHASE 2 — ATTENDANCE, SUBMISSIONS & TIMEZONE (DATA INTEGRITY)
-Status: PENDING
+Status: DONE + TESTED (2026-12-05) — branch fix/phase-2-integrity.
+        Tests: 30 API checks + 12 reminder/time checks on a local test
+        DB, due-date round-trip check, api typecheck + web build pass.
+        C5 decision (2026-12-05): never auto-mark present; remind the
+        class teacher + admin at 15:00 PKT on school days only.
 ----------------------------------------------------------------
 
-  [ ] C5  autoAttendance: skip Saturday/Sunday and holidays from
+  [x] C5  autoAttendance: skip Saturday/Sunday and holidays from
           the academic calendar, skip deactivated students, and stop
           auto-marking "present" — notify the class teacher instead
           (or mark "not marked"). Decision needed at phase start.
-  [ ] H4  All cron jobs run with timezone 'Asia/Karachi'. One shared
+  [x] H4  All cron jobs run with timezone 'Asia/Karachi'. One shared
           PKT date helper on the API ("today" in PKT) and one on the
           web (display + default dates). Teacher attendance page
           default date fixed.
-  [ ] H5  Due date checked at submit time (not only by the hourly
+  [x] H5  Due date checked at submit time (not only by the hourly
           lock job); isLate set correctly; extending a due date
           unlocks the activity.
-  [ ] H7  markAttendance accepts only students of that class.
-  [ ] M4  Roll number unique per class (DB constraint + friendly
+  [x] H7  markAttendance accepts only students of that class.
+  [x] M4  Roll number unique per class (DB constraint + friendly
           error); "section full" counts only active students.
-  [ ] M10 totalMarks cannot go below an existing grade; timetable
+          (Done in the app, not as a DB constraint: a deactivated
+          student keeps their roll number, so a plain unique index
+          would block reusing it.)
+  [x] M10 totalMarks cannot go below an existing grade; timetable
           slot subject must belong to that class.
-  [ ] M12 Dates validated in Zod (invalid date → 400, not 500).
+  [x] M12 Dates validated in Zod (invalid date → 400, not 500).
+  [x] NEW Activity edit form shifts the due date 5 hours earlier on
+          every save (dueDate.slice(0,16) shows UTC as local time) —
+          teacher + coordinator activities pages.
 
   Test:
     - Auto-attendance does nothing on a Sunday / holiday.
@@ -642,7 +651,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 1 active)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 3 next)
 
 ================================================================
 END OF FILE

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { pktTodayKey } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -76,14 +77,11 @@ interface ReportEntry {
   percentage: number;
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export default function AttendancePage() {
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(pktTodayKey());
 
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
@@ -197,7 +195,7 @@ export default function AttendancePage() {
 
           <div className="space-y-2">
             <p className="text-sm font-medium">Date</p>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input type="date" value={date} max={pktTodayKey()} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <Button variant="outline" onClick={markAllPresent} disabled={roster.length === 0}>

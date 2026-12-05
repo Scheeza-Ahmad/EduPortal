@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { addDays, dateOnly, pktDateKey } from './time';
 
 /**
  * Approving a student leave request auto-creates matching Attendance rows
@@ -28,14 +29,13 @@ export async function applyLeaveAttendance(leaveRequest: {
 
     const attendanceStatus = leaveRequest.type === 'half_day' ? 'half_day' : 'leave';
 
+    // Each PKT calendar day of the leave, in the date-only storage form
+    // (UTC midnight) that markAttendance also uses, so a teacher's later
+    // mark for the same day updates this row instead of adding a second one.
     const dates: Date[] = [];
-    const cursor = new Date(leaveRequest.startDate);
-    cursor.setHours(0, 0, 0, 0);
-    const end = new Date(leaveRequest.endDate);
-    end.setHours(0, 0, 0, 0);
-    while (cursor <= end) {
-      dates.push(new Date(cursor));
-      cursor.setDate(cursor.getDate() + 1);
+    const end = dateOnly(pktDateKey(leaveRequest.endDate));
+    for (let d = dateOnly(pktDateKey(leaveRequest.startDate)); d <= end; d = addDays(d, 1)) {
+      dates.push(d);
     }
 
     for (const subj of subjectsInClass) {

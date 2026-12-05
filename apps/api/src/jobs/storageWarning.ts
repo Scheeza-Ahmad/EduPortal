@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { v2 as cloudinary } from 'cloudinary';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
@@ -14,7 +14,7 @@ const WARNING_THRESHOLD = 0.8; // 80%
 
 export function startStorageWarning(): void {
   // Every day at 09:00
-  cron.schedule('0 9 * * *', async () => {
+  schedulePkt('0 9 * * *', async () => {
     try {
       const usage = await cloudinary.api.usage();
       const usedBytes: number = usage?.storage?.usage ?? 0;

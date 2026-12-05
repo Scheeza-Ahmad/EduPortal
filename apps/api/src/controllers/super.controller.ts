@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { addDays, pktDateKey, pktDayStart, pktMonthStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { sendEmail } from '../utils/mailer';
@@ -18,12 +19,8 @@ import { emailSchema } from '../utils/email';
 // ---------------------------------------------------------------
 
 export async function getStats(req: AuthRequest, res: Response): Promise<void> {
-  const startOfThisMonth = new Date();
-  startOfThisMonth.setDate(1);
-  startOfThisMonth.setHours(0, 0, 0, 0);
-
-  const startOfLastMonth = new Date(startOfThisMonth);
-  startOfLastMonth.setMonth(startOfLastMonth.getMonth() - 1);
+  const startOfThisMonth = pktMonthStart();
+  const startOfLastMonth = pktMonthStart(new Date(), -1);
 
   const [
     totalSchools,
@@ -105,13 +102,11 @@ async function buildUserGrowth() {
 }
 
 function dateKey(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return pktDateKey(d);
 }
 
 async function buildActivityTrend() {
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-  sevenDaysAgo.setHours(0, 0, 0, 0);
+  const sevenDaysAgo = addDays(pktDayStart(), -6);
 
   const [activities, submissions] = await Promise.all([
     prisma.activity.findMany({
@@ -126,9 +121,7 @@ async function buildActivityTrend() {
 
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    days.push(dateKey(d));
+    days.push(dateKey(addDays(new Date(), -i)));
   }
 
   return days.map((date) => ({

@@ -1,14 +1,13 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { addDays, pktDayStart } from '../utils/time';
 import { sendEmail } from '../utils/mailer';
 
 export function startWeeklyPlatformSummary(): void {
   // Every Monday at 08:00
-  cron.schedule('0 8 * * 1', async () => {
+  schedulePkt('0 8 * * 1', async () => {
     try {
-      const oneWeekAgo = new Date();
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      oneWeekAgo.setHours(0, 0, 0, 0);
+      const oneWeekAgo = addDays(pktDayStart(), -7);
 
       const [superAdmins, newUsers, submissionsThisWeek, schools] = await Promise.all([
         prisma.user.findMany({ where: { role: 'super_admin', isActive: true } }),

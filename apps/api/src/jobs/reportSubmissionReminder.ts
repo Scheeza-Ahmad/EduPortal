@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -15,7 +15,7 @@ function monthLabel(): string {
 
 export function startReportSubmissionReminder(): void {
   // 25th of every month at 09:00
-  cron.schedule('0 9 25 * *', async () => {
+  schedulePkt('0 9 25 * *', async () => {
     try {
       const monthYear = currentMonthYear();
       const month = monthLabel();

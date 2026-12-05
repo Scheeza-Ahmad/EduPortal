@@ -1,10 +1,10 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 
 export function startPerformanceSnapshot(): void {
   // Every Friday at 17:00
-  cron.schedule('0 17 * * 5', async () => {
+  schedulePkt('0 17 * * 5', async () => {
     try {
       const teachers = await prisma.user.findMany({
         where: { role: 'teacher', isActive: true },

@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -135,7 +135,7 @@ export async function calculateSchoolHealthScores(): Promise<SchoolHealthResult[
 
 export function startSchoolHealthScore(): void {
   // Every Sunday at 09:00 (after the weekly backup at midnight)
-  cron.schedule('0 9 * * 0', async () => {
+  schedulePkt('0 9 * * 0', async () => {
     try {
       const results = await calculateSchoolHealthScores();
       const superAdmins = await prisma.user.findMany({

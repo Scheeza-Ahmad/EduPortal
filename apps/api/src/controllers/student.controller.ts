@@ -1,6 +1,8 @@
 import { Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { addDays, pktDayStart, pktMonthStart, pktWeekStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -35,13 +37,9 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   if (!profile) return;
   const userId = req.user!.userId;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const in7Days = new Date(today);
-  in7Days.setDate(in7Days.getDate() + 7);
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
+  const today = pktDayStart();
+  const in7Days = addDays(today, 7);
+  const startOfMonth = pktMonthStart();
 
   const [pendingActivities, upcomingDeadlines, recentGrades, presentCount, totalAttendance, badges] =
     await Promise.all([
@@ -51,6 +49,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
           isDraft: false,
           isActive: true,
           isLocked: false,
+          dueDate: { gt: new Date() },
           submissions: { none: { studentId: profile.id } },
         },
         include: { subject: { select: { id: true, name: true } } },
@@ -141,7 +140,8 @@ export async function getActivities(req: AuthRequest, res: Response): Promise<vo
       description: activity.description,
       dueDate: activity.dueDate,
       totalMarks: activity.totalMarks,
-      isLocked: activity.isLocked,
+      // Past-due counts as closed even before the hourly lock job runs.
+      isLocked: activity.isLocked || activity.dueDate <= new Date(),
       subject: activity.subject,
       status,
       mySubmission: mySubmission
@@ -216,7 +216,8 @@ export async function getSubjectActivities(req: AuthRequest, res: Response): Pro
       dueDate: activity.dueDate,
       totalMarks: activity.totalMarks,
       fileUrl: activity.fileUrl,
-      isLocked: activity.isLocked,
+      // Past-due counts as closed even before the hourly lock job runs.
+      isLocked: activity.isLocked || activity.dueDate <= new Date(),
       status,
       mySubmission: mySubmission
         ? {
@@ -265,8 +266,10 @@ export async function submitActivity(req: AuthRequest, res: Response): Promise<v
     return;
   }
 
-  if (activity.isLocked) {
-    send(res, 400, undefined, 'Submissions are closed for this activity');
+  // Checked here, not only by the hourly lock job — otherwise work could be
+  // submitted up to 59 minutes after the deadline and count as on time.
+  if (activity.isLocked || activity.dueDate <= new Date()) {
+    send(res, 400, undefined, 'The deadline has passed. Submissions are closed for this activity.');
     return;
   }
 
@@ -280,16 +283,27 @@ export async function submitActivity(req: AuthRequest, res: Response): Promise<v
 
   const { fileUrl, textContent } = parsed.data;
 
-  const submission = await prisma.submission.create({
-    data: {
-      activityId,
-      studentId: profile.id,
-      studentUserId: userId,
-      fileUrl,
-      textContent,
-      isLate: false, // locked (past-due) activities are already rejected above
-    },
-  });
+  let submission;
+  try {
+    submission = await prisma.submission.create({
+      data: {
+        activityId,
+        studentId: profile.id,
+        studentUserId: userId,
+        fileUrl,
+        textContent,
+        isLate: false, // past-due activities are already rejected above
+      },
+    });
+  } catch (err) {
+    // A double-click can race past the "already submitted" check above;
+    // the unique (activityId, studentId) index catches it.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      send(res, 400, undefined, 'You have already submitted this activity');
+      return;
+    }
+    throw err;
+  }
 
   await auditLog({
     userId,
@@ -399,9 +413,7 @@ export async function getAttendance(req: AuthRequest, res: Response): Promise<vo
   if (!profile) return;
   const userId = req.user!.userId;
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
+  const startOfMonth = pktMonthStart();
 
   const [monthRecords, allSubjects] = await Promise.all([
     prisma.attendance.findMany({
@@ -502,10 +514,7 @@ export async function getBadges(req: AuthRequest, res: Response): Promise<void> 
     currentStreak += 1;
   }
 
-  const weekStart = new Date();
-  const day = weekStart.getDay();
-  weekStart.setDate(weekStart.getDate() - (day === 0 ? 6 : day - 1));
-  weekStart.setHours(0, 0, 0, 0);
+  const weekStart = pktWeekStart();
   const weekAttendance = await prisma.attendance.findMany({
     where: { studentId: userId, date: { gte: weekStart } },
   });

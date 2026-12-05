@@ -18,7 +18,7 @@ export const EXPECTED_JOBS = [
   'reportSubmissionReminder',
   'coordinatorWeeklyAlert',
   'wingPerformanceEmail',
-  'autoAttendance',
+  'attendanceReminder',
 ];
 
 const registered = new Set<string>();

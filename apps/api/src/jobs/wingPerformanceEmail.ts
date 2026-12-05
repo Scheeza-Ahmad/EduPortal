@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -25,7 +25,7 @@ function previousMonth(): { start: Date; end: Date; monthYear: string; label: st
 
 export function startWingPerformanceEmail(): void {
   // 1st of every month at 09:00
-  cron.schedule('0 9 1 * *', async () => {
+  schedulePkt('0 9 1 * *', async () => {
     try {
       const { start, end, monthYear, label } = previousMonth();
 

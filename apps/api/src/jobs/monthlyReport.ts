@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { emailLayout, emailList, emailSection, emailStat } from '../utils/emailTemplate';
@@ -7,7 +7,7 @@ const LOW_ACTIVITY_THRESHOLD = 5;
 
 export function startMonthlyReport(): void {
   // 1st of every month at 08:00
-  cron.schedule('0 8 1 * *', async () => {
+  schedulePkt('0 8 1 * *', async () => {
     try {
       const superAdmins = await prisma.user.findMany({
         where: { role: 'super_admin', isActive: true },

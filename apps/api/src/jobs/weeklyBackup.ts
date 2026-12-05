@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { auditLog } from '../utils/audit';
 import { sendEmail } from '../utils/mailer';
@@ -6,7 +6,7 @@ import { emailBadge, emailLayout, emailSection, emailStat } from '../utils/email
 
 export function startWeeklyBackup(): void {
   // Every Sunday at 00:00
-  cron.schedule('0 0 * * 0', async () => {
+  schedulePkt('0 0 * * 0', async () => {
     try {
       const superAdmins = await prisma.user.findMany({
         where: { role: 'super_admin', isActive: true },

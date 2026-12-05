@@ -1,10 +1,11 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { pktMonthStart } from '../utils/time';
 import { sendEmail } from '../utils/mailer';
 
 export function startWeeklyDigest(): void {
   // Every Monday at 08:00
-  cron.schedule('0 8 * * 1', async () => {
+  schedulePkt('0 8 * * 1', async () => {
     try {
       const students = await prisma.user.findMany({
         where: { role: 'student', isActive: true },
@@ -13,9 +14,7 @@ export function startWeeklyDigest(): void {
 
       const oneWeekAgo = new Date();
       oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
+      const startOfMonth = pktMonthStart();
 
       await Promise.all(
         students.map(async (student) => {

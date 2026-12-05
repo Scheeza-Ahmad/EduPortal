@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 
 /**
@@ -48,7 +48,7 @@ async function notifyForWindow(windowStart: Date, windowEnd: Date, tierLabel: st
 
 export function startDueDateReminder(): void {
   // Every hour, on the hour
-  cron.schedule('0 * * * *', async () => {
+  schedulePkt('0 * * * *', async () => {
     try {
       const now = new Date();
 

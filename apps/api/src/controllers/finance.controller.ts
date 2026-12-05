@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { Prisma, FeeStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { addDays, pktDateKey, pktDayStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -831,26 +832,23 @@ export async function getPaymentActivity(req: AuthRequest, res: Response): Promi
 
   const days = Math.min(30, Math.max(1, parseInt(String(req.query.days ?? '7'), 10) || 7));
 
-  const start = new Date();
-  start.setDate(start.getDate() - (days - 1));
-  start.setHours(0, 0, 0, 0);
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
+  // Whole PKT days: from 00:00 PKT (days - 1) days ago up to the end of today.
+  const start = addDays(pktDayStart(), -(days - 1));
+  const end = new Date(addDays(pktDayStart(), 1).getTime() - 1);
 
   const payments = await prisma.feePayment.findMany({
     where: { schoolId, paymentDate: { gte: start, lte: end } },
     select: { paymentDate: true },
   });
 
-  // Bucketed by UTC calendar day — consistent with how paymentDate is stored.
+  // Bucketed by PKT calendar day (a 2 AM PKT payment belongs to that day,
+  // not to the previous UTC day).
   const counts = new Map<string, number>();
   for (let i = 0; i < days; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    counts.set(d.toISOString().slice(0, 10), 0);
+    counts.set(pktDateKey(addDays(start, i)), 0);
   }
   for (const p of payments) {
-    const key = p.paymentDate.toISOString().slice(0, 10);
+    const key = pktDateKey(p.paymentDate);
     if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 

@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -6,7 +6,7 @@ import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
 
 export function startInactiveSchoolAlert(): void {
   // 15th of every month at 09:00
-  cron.schedule('0 9 15 * *', async () => {
+  schedulePkt('0 9 15 * *', async () => {
     try {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);

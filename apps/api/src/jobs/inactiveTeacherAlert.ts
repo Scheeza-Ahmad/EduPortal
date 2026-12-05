@@ -1,11 +1,11 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 
 export function startInactiveTeacherAlert(): void {
   // Every Sunday at 10:00
-  cron.schedule('0 10 * * 0', async () => {
+  schedulePkt('0 10 * * 0', async () => {
     try {
       const twoWeeksAgo = new Date();
       twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);

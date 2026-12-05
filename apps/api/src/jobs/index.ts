@@ -14,7 +14,7 @@ import { startInactiveSchoolAlert } from './inactiveSchoolAlert';
 import { startReportSubmissionReminder } from './reportSubmissionReminder';
 import { startCoordinatorWeeklyAlert } from './coordinatorWeeklyAlert';
 import { startWingPerformanceEmail } from './wingPerformanceEmail';
-import { startAutoAttendance } from './autoAttendance';
+import { startAttendanceReminder } from './attendanceReminder';
 import { registerJob } from './registry';
 
 // suspiciousLogin and welcomeEmail are NOT cron jobs — they're called
@@ -39,7 +39,7 @@ export function startJobs(): void {
     ['reportSubmissionReminder', startReportSubmissionReminder],
     ['coordinatorWeeklyAlert', startCoordinatorWeeklyAlert],
     ['wingPerformanceEmail', startWingPerformanceEmail],
-    ['autoAttendance', startAutoAttendance],
+    ['attendanceReminder', startAttendanceReminder],
   ];
 
   for (const [name, start] of jobs) {

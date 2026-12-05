@@ -1,10 +1,10 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 
 export function startUngradedReminder(): void {
   // Every day at 10:00
-  cron.schedule('0 10 * * *', async () => {
+  schedulePkt('0 10 * * *', async () => {
     try {
       const threeDaysAgo = new Date();
       threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);

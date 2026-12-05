@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -6,7 +6,7 @@ import { emailLayout, emailSection, emailList } from '../utils/emailTemplate';
 
 export function startCoordinatorWeeklyAlert(): void {
   // Every Sunday at 10:00 — after schoolHealthScore (09:00)
-  cron.schedule('0 10 * * 0', async () => {
+  schedulePkt('0 10 * * 0', async () => {
     try {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);

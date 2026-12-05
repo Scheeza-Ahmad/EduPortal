@@ -1,4 +1,4 @@
-import cron from 'node-cron';
+import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -25,7 +25,7 @@ async function checkDatabase(): Promise<'ok' | 'error'> {
 
 export function startSystemHealthCheck(): void {
   // Every 6 hours
-  cron.schedule('0 */6 * * *', async () => {
+  schedulePkt('0 */6 * * *', async () => {
     try {
       const database = await checkDatabase();
       const missingJobs = getMissingJobs();

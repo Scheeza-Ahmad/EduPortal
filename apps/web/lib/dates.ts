@@ -1,0 +1,31 @@
+/**
+ * Date helpers for the web app. The school runs on Pakistan time; the API
+ * stores instants in UTC and date-only fields as "YYYY-MM-DD".
+ */
+export const SCHOOL_TIMEZONE = 'Asia/Karachi';
+
+const dateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: SCHOOL_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Today's date in Pakistan as "YYYY-MM-DD". `toISOString()` gives UTC's
+ * date instead, which is still yesterday between 00:00 and 05:00 PKT. */
+export function pktTodayKey(at: Date = new Date()): string {
+  return dateKeyFormatter.format(at);
+}
+
+/**
+ * An ISO timestamp from the API in the form a `<input type="datetime-local">`
+ * expects ("YYYY-MM-DDTHH:mm"), in the browser's local time. Slicing the ISO
+ * string shows the UTC time as if it were local, so every edit-and-save
+ * moved the due date 5 hours earlier.
+ */
+export function toDateTimeLocal(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}

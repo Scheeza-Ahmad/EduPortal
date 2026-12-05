@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { addDays, dateString, parseDateOnly, pktDayStart, pktMonthStart, pktToday } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -50,13 +51,9 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   const teacherId = req.user!.userId;
   console.log('[teacher dashboard] starting...', { teacherId });
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  const in7Days = new Date(today);
-  in7Days.setDate(in7Days.getDate() + 7);
+  const today = pktDayStart();
+  const tomorrow = addDays(today, 1);
+  const in7Days = addDays(today, 7);
 
   // Promise.allSettled (not Promise.all) so one failing section degrades to
   // an empty default instead of taking the whole dashboard down with it —
@@ -182,7 +179,7 @@ const createActivitySchema = z.object({
   type: z.enum(['assignment', 'quiz', 'project', 'presentation']),
   title: z.string().min(1),
   description: z.string().optional(),
-  dueDate: z.string().min(1),
+  dueDate: dateString,
   totalMarks: z.number().int().positive(),
   fileUrl: z.string().optional(),
   isDraft: z.boolean().optional(),
@@ -216,6 +213,8 @@ export async function createActivity(req: AuthRequest, res: Response): Promise<v
       totalMarks,
       fileUrl,
       isDraft: isDraft ?? false,
+      // A due date already in the past means submissions are closed.
+      isLocked: new Date(dueDate) <= new Date(),
     },
   });
 
@@ -234,7 +233,7 @@ export async function createActivity(req: AuthRequest, res: Response): Promise<v
 const updateActivitySchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional(),
-  dueDate: z.string().min(1).optional(),
+  dueDate: dateString.optional(),
   totalMarks: z.number().int().positive().optional(),
   fileUrl: z.string().optional(),
   isDraft: z.boolean().optional(),
@@ -257,15 +256,34 @@ export async function updateActivity(req: AuthRequest, res: Response): Promise<v
   }
   const { title, description, dueDate, totalMarks, fileUrl, isDraft } = parsed.data;
 
+  // Lowering total marks below a grade already given would leave a student
+  // with e.g. 18/15.
+  if (totalMarks !== undefined) {
+    const highest = await prisma.grade.aggregate({
+      where: { submission: { activityId: id } },
+      _max: { marks: true },
+    });
+    const maxGiven = highest._max.marks;
+    if (maxGiven !== null && maxGiven > totalMarks) {
+      send(res, 400, undefined, `Total marks can't be lower than a grade already given (${maxGiven}).`);
+      return;
+    }
+  }
+
+  const newDueDate = dueDate ? new Date(dueDate) : undefined;
+
   const updated = await prisma.activity.update({
     where: { id },
     data: {
       title,
       description,
-      dueDate: dueDate ? new Date(dueDate) : undefined,
+      dueDate: newDueDate,
       totalMarks,
       fileUrl,
       isDraft,
+      // Moving the deadline re-opens (future) or closes (past) submissions;
+      // previously an extended deadline stayed locked.
+      ...(newDueDate ? { isLocked: newDueDate <= new Date() } : {}),
     },
   });
 
@@ -314,7 +332,11 @@ export async function publishActivity(req: AuthRequest, res: Response): Promise<
     return;
   }
 
-  const updated = await prisma.activity.update({ where: { id }, data: { isDraft: false } });
+  const updated = await prisma.activity.update({
+    where: { id },
+    // A draft published after its due date opens already closed.
+    data: { isDraft: false, isLocked: existing.dueDate <= new Date() },
+  });
 
   await auditLog({
     userId: teacherId,
@@ -451,18 +473,18 @@ export async function getAttendanceForDate(req: AuthRequest, res: Response): Pro
     return;
   }
 
-  const dayStart = new Date(date);
-  if (Number.isNaN(dayStart.getTime())) {
+  const day = parseDateOnly(date);
+  if (!day) {
     send(res, 400, undefined, 'Invalid date');
     return;
   }
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(dayStart);
-  dayEnd.setDate(dayEnd.getDate() + 1);
+  const dayStart = pktDayStart(day);
+  const dayEnd = addDays(dayStart, 1);
 
   const [students, records] = await Promise.all([
     prisma.studentProfile.findMany({
-      where: { classId: subject.classId },
+      // Deactivated students no longer appear on the register.
+      where: { classId: subject.classId, user: { isActive: true } },
       include: { user: { select: { id: true, name: true } } },
       orderBy: { rollNo: 'asc' },
     }),
@@ -485,7 +507,7 @@ export async function getAttendanceForDate(req: AuthRequest, res: Response): Pro
 
 const markAttendanceSchema = z.object({
   subjectId: z.string().min(1),
-  date: z.string().min(1),
+  date: dateString,
   records: z.array(
     z.object({
       studentId: z.string().min(1),
@@ -515,12 +537,28 @@ export async function markAttendance(req: AuthRequest, res: Response): Promise<v
     return;
   }
 
-  const attendanceDate = new Date(date);
-  if (Number.isNaN(attendanceDate.getTime())) {
+  // The PKT calendar day, stored as UTC midnight (see utils/time.ts) — the
+  // same day whether the server runs on UTC or on a PKT laptop.
+  const attendanceDate = parseDateOnly(date);
+  if (!attendanceDate) {
     send(res, 400, undefined, 'Invalid date');
     return;
   }
-  attendanceDate.setHours(0, 0, 0, 0);
+  if (attendanceDate > pktToday()) {
+    send(res, 400, undefined, 'Attendance cannot be marked for a future date.');
+    return;
+  }
+
+  // Only active students of this subject's class can be marked — otherwise a
+  // teacher could write attendance rows for any student ID in the system.
+  const studentIds = [...new Set(records.map((r) => r.studentId))];
+  const validStudents = await prisma.studentProfile.count({
+    where: { classId: subject.classId, userId: { in: studentIds }, user: { isActive: true } },
+  });
+  if (validStudents !== studentIds.length) {
+    send(res, 400, undefined, 'Some students are not in this class.');
+    return;
+  }
 
   await Promise.all(
     records.map((r) =>
@@ -572,9 +610,7 @@ export async function getAttendanceReport(req: AuthRequest, res: Response): Prom
     return;
   }
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
+  const startOfMonth = pktMonthStart();
 
   const [students, records] = await Promise.all([
     prisma.studentProfile.findMany({
@@ -1319,8 +1355,8 @@ export async function getGradeSuggestion(req: AuthRequest, res: Response): Promi
 // =================================================================
 
 const teacherLeaveSchema = z.object({
-  fromDate: z.string().min(1),
-  toDate: z.string().min(1),
+  fromDate: dateString,
+  toDate: dateString,
   reason: z.string().min(1),
 });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import { toDateTimeLocal } from '@/lib/dates';
 import Link from 'next/link';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
@@ -150,7 +151,7 @@ export default function TeacherActivitiesPage() {
       type: activity.type,
       title: activity.title,
       description: activity.description ?? '',
-      dueDate: activity.dueDate.slice(0, 16),
+      dueDate: toDateTimeLocal(activity.dueDate),
       totalMarks: String(activity.totalMarks),
       fileUrl: activity.fileUrl ?? '',
       isDraft: activity.isDraft,

@@ -1,13 +1,8 @@
 import { prisma } from '../utils/prisma';
+import { pktWeekStart } from '../utils/time';
 
 function startOfWeek(): Date {
-  const now = new Date();
-  const day = now.getDay(); // 0 = Sunday
-  const diffToMonday = day === 0 ? 6 : day - 1;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - diffToMonday);
-  monday.setHours(0, 0, 0, 0);
-  return monday;
+  return pktWeekStart(); // Monday 00:00 PKT
 }
 
 type StreakBadgeType = 'perfect_week' | 'top_of_class' | 'streak_7' | 'streak_30' | 'full_marks';

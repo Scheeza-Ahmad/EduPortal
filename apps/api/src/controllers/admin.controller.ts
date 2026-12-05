@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { dateString, parseDateOnly, pktMonthStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -63,6 +64,25 @@ async function countTeacherSubjects(
 }
 
 /** Strips the password hash before a user object is ever sent in a response. */
+/** For `_count`: only students whose account is active. Deactivated
+ * (soft-deleted) students used to keep counting towards a section's
+ * capacity and enrollment figures. */
+const ACTIVE_STUDENTS = { where: { user: { isActive: true } } } as const;
+
+/** Is this roll number already used by another active student in the section? */
+async function rollNoTaken(classId: string, rollNo: string, exceptUserId?: string): Promise<boolean> {
+  const clash = await prisma.studentProfile.findFirst({
+    where: {
+      classId,
+      rollNo,
+      user: { isActive: true },
+      ...(exceptUserId ? { userId: { not: exceptUserId } } : {}),
+    },
+    select: { id: true },
+  });
+  return Boolean(clash);
+}
+
 function stripPassword<T extends { password: string }>(user: T): Omit<T, 'password'> {
   const { password: _password, ...rest } = user;
   return rest;
@@ -77,9 +97,7 @@ export async function getStats(req: AuthRequest, res: Response): Promise<void> {
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
+  const startOfMonth = pktMonthStart();
 
   const [totalStudents, totalTeachers, totalClasses, totalActivities, presentCount, totalAttendance] =
     await Promise.all([
@@ -148,7 +166,7 @@ export async function getStatsTrend(req: AuthRequest, res: Response): Promise<vo
     // Students per class, for the class-distribution chart.
     prisma.class.findMany({
       where: { schoolId, isActive: true },
-      select: { number: true, section: true, _count: { select: { studentProfiles: true } } },
+      select: { number: true, section: true, _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
       orderBy: [{ number: 'asc' }, { section: 'asc' }],
     }),
   ]);
@@ -169,9 +187,7 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
+  const startOfMonth = pktMonthStart();
   const now = new Date();
 
   const [
@@ -201,7 +217,7 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
     computeAttendanceTrend(schoolId),
     prisma.class.findMany({
       where: { schoolId, isActive: true },
-      select: { number: true, section: true, _count: { select: { studentProfiles: true } } },
+      select: { number: true, section: true, _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
       orderBy: [{ number: 'asc' }, { section: 'asc' }],
     }),
     prisma.announcement.findMany({
@@ -286,7 +302,7 @@ const createStudentSchema = z.object({
   password: z.string().min(8),
   classId: z.string().min(1),
   rollNo: z.string().min(1),
-  dob: z.string().optional(),
+  dob: dateString.optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
 });
@@ -304,7 +320,7 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
 
   const targetClass = await prisma.class.findFirst({
     where: { id: classId, schoolId },
-    include: { _count: { select: { studentProfiles: true } } },
+    include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
   });
   if (!targetClass) {
     send(res, 400, undefined, 'Class not found in this school');
@@ -312,6 +328,10 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
   }
   if (targetClass._count.studentProfiles >= targetClass.maxStudents) {
     send(res, 400, undefined, `Section is full. Maximum ${targetClass.maxStudents} students allowed.`);
+    return;
+  }
+  if (await rollNoTaken(classId, rollNo)) {
+    send(res, 400, undefined, `Roll number ${rollNo} is already used in this section.`);
     return;
   }
 
@@ -379,7 +399,7 @@ const updateStudentSchema = z.object({
   email: emailSchema.optional(),
   classId: z.string().min(1).optional(),
   rollNo: z.string().min(1).optional(),
-  dob: z.string().optional(),
+  dob: dateString.optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
 });
@@ -409,7 +429,7 @@ export async function updateStudent(req: AuthRequest, res: Response): Promise<vo
   if (classId && classId !== existing.studentProfile?.classId) {
     const targetClass = await prisma.class.findFirst({
       where: { id: classId, schoolId },
-      include: { _count: { select: { studentProfiles: true } } },
+      include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
     });
     if (!targetClass) {
       send(res, 400, undefined, 'Class not found in this school');
@@ -429,6 +449,10 @@ export async function updateStudent(req: AuthRequest, res: Response): Promise<vo
   const resolvedRollNo = rollNo ?? existing.studentProfile?.rollNo;
   if (!resolvedClassId || !resolvedRollNo) {
     send(res, 400, undefined, 'classId and rollNo are required');
+    return;
+  }
+  if ((classId || rollNo) && (await rollNoTaken(resolvedClassId, resolvedRollNo, id))) {
+    send(res, 400, undefined, `Roll number ${resolvedRollNo} is already used in this section.`);
     return;
   }
 
@@ -529,7 +553,7 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
 
   const schoolClasses = await prisma.class.findMany({
     where: { schoolId },
-    select: { id: true, maxStudents: true, _count: { select: { studentProfiles: true } } },
+    select: { id: true, maxStudents: true, _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
   });
   const classCapacity = new Map(
     schoolClasses.map((c) => [c.id, { max: c.maxStudents, filled: c._count.studentProfiles }])
@@ -537,6 +561,7 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
 
   const created: string[] = [];
   const errors: { row: number; email: string; error: string }[] = [];
+  const usedRollNos = new Set<string>(); // catches duplicates within the same CSV
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -554,6 +579,11 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
     }
     if (capacity.filled >= capacity.max) {
       errors.push({ row: i + 2, email, error: `Section full (max ${capacity.max} students)` });
+      continue;
+    }
+    const rollKey = `${classId}|${rollNo}`;
+    if (usedRollNos.has(rollKey) || (await rollNoTaken(classId, rollNo))) {
+      errors.push({ row: i + 2, email, error: `Roll number ${rollNo} is already used in this section` });
       continue;
     }
 
@@ -582,6 +612,7 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
       });
       created.push(user.id);
       capacity.filled += 1;
+      usedRollNos.add(rollKey);
     } catch (err) {
       errors.push({
         row: i + 2,
@@ -652,7 +683,7 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
   const targetClass = await prisma.class.findFirst({
     where: { id: classId, schoolId },
     include: {
-      _count: { select: { studentProfiles: true } },
+      _count: { select: { studentProfiles: ACTIVE_STUDENTS } },
       studentProfiles: { select: { rollNo: true } },
     },
   });
@@ -1225,7 +1256,7 @@ export async function getClasses(req: AuthRequest, res: Response): Promise<void>
 
   const classes = await prisma.class.findMany({
     where: { schoolId },
-    include: { _count: { select: { studentProfiles: true, subjects: true } } },
+    include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS, subjects: true } } },
     orderBy: [{ number: 'asc' }, { section: 'asc' }],
   });
 
@@ -1384,7 +1415,7 @@ export async function createClassWithSubjects(req: AuthRequest, res: Response): 
 
   const withSubjects = await prisma.class.findUnique({
     where: { id: newClass.id },
-    include: { subjects: true, _count: { select: { studentProfiles: true, subjects: true } } },
+    include: { subjects: true, _count: { select: { studentProfiles: ACTIVE_STUDENTS, subjects: true } } },
   });
 
   send(res, 201, withSubjects);
@@ -1410,7 +1441,7 @@ export async function updateClass(req: AuthRequest, res: Response): Promise<void
   const { id } = req.params;
   const existing = await prisma.class.findFirst({
     where: { id, schoolId },
-    include: { _count: { select: { studentProfiles: true } } },
+    include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
   });
   if (!existing) {
     send(res, 404, undefined, 'Class not found');
@@ -1995,6 +2026,10 @@ export async function upsertTimetableSlot(req: AuthRequest, res: Response): Prom
     send(res, 400, undefined, 'Subject not found in this school');
     return;
   }
+  if (targetSubject.classId !== classId) {
+    send(res, 400, undefined, 'This subject belongs to a different class. Pick a subject of this class.');
+    return;
+  }
 
   const conflict = await findTimetableConflict({
     schoolId,
@@ -2274,7 +2309,7 @@ export async function getCalendar(req: AuthRequest, res: Response): Promise<void
 const createCalendarSchema = z.object({
   title: z.string().min(1),
   type: z.enum(['exam', 'holiday', 'event']),
-  date: z.string().min(1),
+  date: dateString,
 });
 
 export async function createCalendarDate(req: AuthRequest, res: Response): Promise<void> {
@@ -2289,7 +2324,8 @@ export async function createCalendarDate(req: AuthRequest, res: Response): Promi
   const { title, type, date } = parsed.data;
 
   const entry = await prisma.academicDate.create({
-    data: { title, type, date: new Date(date), schoolId },
+    // Stored as the calendar day (UTC midnight), like attendance dates.
+    data: { title, type, date: parseDateOnly(date)!, schoolId },
   });
 
   await auditLog({
@@ -3501,7 +3537,7 @@ export async function globalSearch(req: AuthRequest, res: Response): Promise<voi
           take: 5,
           include: {
             classTeacher: { select: { name: true } },
-            _count: { select: { studentProfiles: true } },
+            _count: { select: { studentProfiles: ACTIVE_STUDENTS } },
           },
         })
       : [],
