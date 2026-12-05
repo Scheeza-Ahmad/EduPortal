@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 3 — Finance & money safety
-      (Fix Phase 1 DONE + on main; Fix Phase 2 DONE on its branch)
+  >>> ACTIVE: FIX PHASE 4 — Auth hardening & account safety
+      (Fix Phases 1–3 DONE + merged to main, 2026-12-05)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -397,13 +397,14 @@ Status: DONE + TESTED (2026-12-05) — branch fix/phase-2-integrity.
 
 ----------------------------------------------------------------
 FIX PHASE 3 — FINANCE & MONEY SAFETY
-Status: CODE DONE + TESTED (2026-12-05) — branch fix/phase-3-finance.
+Status: DONE (2026-12-05) — tested, merged to main.
         Tests: 27 API checks + browser double-click check on a local
         test DB; old (main) API checked against the new DECIMAL columns
         (still reads/writes fine, so DB can go first).
         Supabase: finance tables backed up to
         Desktop/eduportal-backups/finance-before-decimal-*.json; all
-        values fit DECIMAL(12,2) unchanged. db push still to run.
+        values fit DECIMAL(12,2) unchanged. db push applied; all 33
+        money values re-checked against the backup: identical.
 ----------------------------------------------------------------
 
   [x] H1  recordPayment inside a DB transaction with a row lock /
@@ -657,7 +658,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 3 next)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 4 next)
 
 ================================================================
 END OF FILE
