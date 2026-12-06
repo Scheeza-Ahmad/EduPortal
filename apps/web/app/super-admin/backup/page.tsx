@@ -19,6 +19,21 @@ interface BackupEntry {
   userId: string;
   createdAt: string;
   user: { name: string } | null;
+  meta: { fileName?: string; publicId?: string; bytes?: number; trigger?: string } | null;
+}
+
+interface BackupResult {
+  fileName: string;
+  bytes: number;
+  totalRows: number;
+  downloadUrl: string;
+}
+
+function formatBytes(n?: number): string {
+  if (!n) return '—';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
 
 export default function BackupPage() {
@@ -26,6 +41,7 @@ export default function BackupPage() {
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [lastBackup, setLastBackup] = useState<BackupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function loadHistory() {
@@ -53,14 +69,27 @@ export default function BackupPage() {
     setError(null);
 
     try {
-      await api.post('/api/super/backup');
-      setMessage('Backup triggered successfully.');
+      const res = await api.post<{ success: boolean; data: BackupResult }>('/api/super/backup');
+      setLastBackup(res.data.data);
+      setMessage(`Backup saved: ${res.data.data.fileName} (${formatBytes(res.data.data.bytes)}, ${res.data.data.totalRows} rows).`);
       await loadHistory();
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
-      setError(axiosErr.response?.data?.error ?? 'Failed to trigger backup.');
+      setError(axiosErr.response?.data?.error ?? 'Backup failed. No file was saved.');
     } finally {
       setTriggering(false);
+    }
+  }
+
+  async function handleDownload(publicId: string) {
+    setError(null);
+    try {
+      const res = await api.get<{ success: boolean; data: { url: string } }>(
+        `/api/super/backup/download?publicId=${encodeURIComponent(publicId)}`
+      );
+      window.location.href = res.data.data.url;
+    } catch {
+      setError('Could not get a download link for that backup.');
     }
   }
 
@@ -69,11 +98,20 @@ export default function BackupPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Backup</h1>
         <Button onClick={handleTriggerBackup} disabled={triggering}>
-          {triggering ? 'Triggering...' : 'Trigger Backup Now'}
+          {triggering ? 'Backing up...' : 'Back up now'}
         </Button>
       </div>
 
-      {message && <p className="text-sm text-green-600">{message}</p>}
+      {message && (
+        <p className="text-sm text-green-600">
+          {message}{' '}
+          {lastBackup && (
+            <a href={lastBackup.downloadUrl} className="underline">
+              Download
+            </a>
+          )}
+        </p>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Card>
@@ -89,12 +127,15 @@ export default function BackupPage() {
                 <TableRow>
                   <TableHead>Triggered By</TableHead>
                   <TableHead>Date</TableHead>
+                  <TableHead>File</TableHead>
+                  <TableHead>Size</TableHead>
+                  <TableHead className="text-right">Download</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {history.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={2} className="text-center text-muted-foreground">
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
                       No backups have run yet.
                     </TableCell>
                   </TableRow>
@@ -106,6 +147,19 @@ export default function BackupPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {new Date(entry.createdAt).toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {entry.meta?.fileName ?? 'No file (old report-only backup)'}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{formatBytes(entry.meta?.bytes)}</TableCell>
+                      <TableCell className="text-right">
+                        {entry.meta?.publicId ? (
+                          <Button variant="outline" size="sm" onClick={() => handleDownload(entry.meta!.publicId!)}>
+                            Download
+                          </Button>
+                        ) : (
+                          '—'
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

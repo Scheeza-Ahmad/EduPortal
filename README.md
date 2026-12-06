@@ -246,6 +246,33 @@ inactivity alerts, and wing/school performance summaries.
 
 ---
 
+## 💾 Backup & restore
+
+**Backup.** A super admin presses **Back up now** on `/super-admin/backup`,
+and the same job runs automatically every Sunday at 00:00 PKT. It exports
+every table as JSON, gzips it, and stores it in Cloudinary as a **private**
+file (`eduportal/backups/eduportal-backup-<time>.json.gz`). The backup is
+reported as saved, by email and in the backup history, only after Cloudinary
+confirms that the file exists at the right size. If anything fails, the
+email says so and no "success" is recorded. Download a backup from the
+backup history (each download link works for 1 hour; the link in the email
+works for 7 days).
+
+**Restore** into an empty database:
+
+```bash
+cd apps/api
+# 1. Point DATABASE_URL (in apps/api/.env) at the EMPTY target database,
+#    e.g. a new Supabase project. Check first with a local database.
+# 2. Create the tables
+npx prisma db push
+# 3. Load the backup (refuses to run if the target already has data)
+npx ts-node --transpile-only scripts/restore-backup.ts ./eduportal-backup-<time>.json.gz --yes
+```
+
+The restore runs as one transaction (all or nothing), then compares the row
+count of every table with the backup.
+
 ## 🌐 Deployment
 
 | Piece      | Host      | Tier              |

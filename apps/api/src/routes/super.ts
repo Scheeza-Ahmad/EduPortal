@@ -15,6 +15,7 @@ import {
   getUsers,
   impersonateUser,
   triggerBackup,
+  getBackupDownload,
   updateSchool,
   updateSchoolBranding,
   updateSchoolFeatures,
@@ -43,6 +44,7 @@ router.patch('/schools/:id/features', updateSchoolFeatures);
 router.get('/audit-logs', getAuditLogs);
 
 router.post('/backup', triggerBackup);
+router.get('/backup/download', getBackupDownload);
 router.post('/impersonate/:userId', impersonateUser);
 
 export default router;

@@ -6,10 +6,10 @@ import { prisma } from '../utils/prisma';
 import { addDays, pktDateKey, pktDayStart, pktMonthStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
-import { sendEmail } from '../utils/mailer';
 import { AuthRequest } from '../middleware/auth';
 import { getStorageUsage } from '../utils/cloudinaryUsage';
-import { emailBadge, emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
+import { runBackup } from '../utils/backup';
+import { BACKUP_FOLDER, isCloudinaryConfigured, privateDownloadUrl } from '../utils/cloudinary';
 import { sendWelcomeEmail } from '../jobs/welcomeEmail';
 import { calculateSchoolHealthScores } from '../jobs/schoolHealthScore';
 import { emailSchema } from '../utils/email';
@@ -801,52 +801,29 @@ export async function getAuditLogs(req: AuthRequest, res: Response): Promise<voi
 // ---------------------------------------------------------------
 
 export async function triggerBackup(req: AuthRequest, res: Response): Promise<void> {
-  await auditLog({
-    userId: req.user!.userId,
-    action: 'BACKUP',
-    ip: req.ip,
-  });
-
-  const superAdmin = await prisma.user.findUnique({ where: { id: req.user!.userId } });
-  if (superAdmin) {
-    try {
-      const now = new Date();
-      const [totalSchools, usersByRole, totalActivities, totalSubmissions] = await Promise.all([
-        prisma.school.count({ where: { isActive: true } }),
-        prisma.user.groupBy({ by: ['role'], where: { isActive: true }, _count: { role: true } }),
-        prisma.activity.count(),
-        prisma.submission.count(),
-      ]);
-      const totalUsers = usersByRole.reduce((sum, r) => sum + r._count.role, 0);
-      const totalStudents = usersByRole.find((r) => r.role === 'student')?._count.role ?? 0;
-      const roleBreakdown = usersByRole.map((r) => `${r.role}: ${r._count.role}`).join(', ');
-
-      const bodyHtml = `
-        ${emailStat('Status', `${emailBadge('✅ Backup Successful', '#0ca30c')}`)}
-        ${emailStat('Triggered by', superAdmin.name)}
-        ${emailStat('Timestamp', now.toLocaleString())}
-        ${emailSection(
-          'Database Stats at Time of Backup',
-          `${emailStat('Total Schools', totalSchools)}
-           ${emailStat('Total Users', `${totalUsers} (${roleBreakdown})`)}
-           ${emailStat('Total Students', totalStudents)}
-           ${emailStat('Total Activities', totalActivities)}
-           ${emailStat('Total Submissions', totalSubmissions)}`
-        )}
-        ${emailStat('Next scheduled backup', 'Every Sunday at midnight')}
-      `;
-
-      await sendEmail({
-        to: superAdmin.email,
-        subject: `EduPortal Backup Report — ${now.toLocaleDateString()}`,
-        html: emailLayout({ title: 'Backup Report', bodyHtml }),
-      });
-    } catch (err) {
-      console.warn('[backup] Email notification failed:', err);
-    }
+  const superAdmin = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { name: true } });
+  try {
+    const result = await runBackup({ userId: req.user!.userId, label: superAdmin?.name ?? 'Super admin', ip: req.ip });
+    send(res, 201, result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Backup failed';
+    send(res, 500, undefined, `Backup failed: ${message}`);
   }
+}
 
-  send(res, 200, { message: 'Backup triggered' });
+// GET /api/super/backup/download?publicId=… — a fresh 1-hour link to a
+// stored backup (the files are private in Cloudinary).
+export async function getBackupDownload(req: AuthRequest, res: Response): Promise<void> {
+  const publicId = String(req.query.publicId ?? '');
+  if (!publicId.startsWith(`${BACKUP_FOLDER}/`) || publicId.includes('..')) {
+    send(res, 400, undefined, 'Unknown backup file');
+    return;
+  }
+  if (!isCloudinaryConfigured()) {
+    send(res, 503, undefined, 'Cloudinary is not configured on this server');
+    return;
+  }
+  send(res, 200, { url: privateDownloadUrl(publicId, 60 * 60) });
 }
 
 // ---------------------------------------------------------------

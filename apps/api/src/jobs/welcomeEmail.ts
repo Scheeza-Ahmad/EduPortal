@@ -1,7 +1,7 @@
 import { sendEmail } from '../utils/mailer';
 import { prisma } from '../utils/prisma';
 import { createPasswordCode } from '../utils/resetCode';
-import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
+import { emailLayout, emailSection, emailStat, escapeHtml } from '../utils/emailTemplate';
 
 type WelcomeRole = 'school_admin' | 'teacher' | 'student' | 'parent' | 'finance' | 'coordinator';
 
@@ -65,7 +65,7 @@ export async function sendWelcomeEmail({
         `<p style="margin:4px 0;font-size:13px;color:#52514e;">Your one-time code is</p>
          <p style="margin:8px 0;font-size:24px;font-weight:600;letter-spacing:4px;">${setupCode}</p>
          <p style="margin:4px 0;font-size:13px;color:#52514e;">
-           <a href="${setupUrl}" style="color:#2a78d6;">Open EduPortal to set your password</a>
+           <a href="${escapeHtml(setupUrl)}" style="color:#2a78d6;">Open EduPortal to set your password</a>
            and enter this code. It works once and expires in ${SETUP_CODE_DAYS} days.
            Your administrator can also give you a temporary password.
          </p>`
@@ -73,7 +73,7 @@ export async function sendWelcomeEmail({
     : '';
 
   const bodyHtml = `
-    <h2 style="margin:0 0 4px;font-size:18px;">Welcome to EduPortal, ${name}!</h2>
+    <h2 style="margin:0 0 4px;font-size:18px;">Welcome to EduPortal, ${escapeHtml(name)}!</h2>
     <p style="margin:4px 0 20px;font-size:13px;color:#52514e;">Your account has been created.</p>
     ${emailSection(
       'Account Details',

@@ -2,6 +2,7 @@ import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
+import { escapeHtml } from '../utils/emailTemplate';
 
 export function startInactiveTeacherAlert(): void {
   // Every Sunday at 10:00
@@ -34,7 +35,7 @@ export function startInactiveTeacherAlert(): void {
             await sendEmail({
               to: admin.email,
               subject: 'EduPortal inactive teacher alert',
-              html: `<p>Teacher ${teacher.name} has not posted any activity in 2 weeks. ${lastSeen}</p>`,
+              html: `<p>Teacher ${escapeHtml(teacher.name)} has not posted any activity in 2 weeks. ${lastSeen}</p>`,
             });
           } catch (err) {
             console.warn('[inactiveTeacherAlert] Email failed:', err);

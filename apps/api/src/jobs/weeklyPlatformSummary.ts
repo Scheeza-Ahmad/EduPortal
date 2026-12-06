@@ -2,6 +2,7 @@ import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { addDays, pktDayStart } from '../utils/time';
 import { sendEmail } from '../utils/mailer';
+import { escapeHtml } from '../utils/emailTemplate';
 
 export function startWeeklyPlatformSummary(): void {
   // Every Monday at 08:00
@@ -45,7 +46,7 @@ export function startWeeklyPlatformSummary(): void {
         .map((u) => `<li>${u.role}: ${u._count.role}</li>`)
         .join('');
       const inactiveList = inactiveSchools.length
-        ? inactiveSchools.map((s) => `<li>${s.name}</li>`).join('')
+        ? inactiveSchools.map((s) => `<li>${escapeHtml(s.name)}</li>`).join('')
         : '<li>None — every school had at least one login this week</li>';
 
       const html = `
@@ -53,7 +54,7 @@ export function startWeeklyPlatformSummary(): void {
         <p><strong>New users this week:</strong></p>
         <ul>${newUsersList || '<li>None</li>'}</ul>
         <p><strong>Total submissions this week:</strong> ${submissionsThisWeek}</p>
-        <p><strong>Most active school:</strong> ${mostActiveSchool && mostActiveSchool.submissionCount > 0 ? `${mostActiveSchool.name} (${mostActiveSchool.submissionCount} submissions)` : 'No submissions recorded this week'}</p>
+        <p><strong>Most active school:</strong> ${mostActiveSchool && mostActiveSchool.submissionCount > 0 ? `${escapeHtml(mostActiveSchool.name)} (${mostActiveSchool.submissionCount} submissions)` : 'No submissions recorded this week'}</p>
         <p><strong>⚠️ Schools with 0 logins this week:</strong></p>
         <ul>${inactiveList}</ul>
       `;

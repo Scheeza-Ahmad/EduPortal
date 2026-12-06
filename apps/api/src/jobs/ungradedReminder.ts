@@ -1,6 +1,7 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
+import { escapeHtml } from '../utils/emailTemplate';
 
 export function startUngradedReminder(): void {
   // Every day at 10:00
@@ -35,13 +36,13 @@ export function startUngradedReminder(): void {
       await Promise.all(
         Array.from(byTeacher.values()).map(async ({ email, name, items }) => {
           const list = items
-            .map((i) => `<li>${i.title} (${i.subject})</li>`)
+            .map((i) => `<li>${escapeHtml(i.title)} (${escapeHtml(i.subject)})</li>`)
             .join('');
           try {
             await sendEmail({
               to: email,
               subject: 'EduPortal — submissions awaiting grading',
-              html: `<p>Hi ${name}, you have ${items.length} submission(s) ungraded for 3+ days:</p><ul>${list}</ul>`,
+              html: `<p>Hi ${escapeHtml(name)}, you have ${items.length} submission(s) ungraded for 3+ days:</p><ul>${list}</ul>`,
             });
           } catch (err) {
             console.warn('[ungradedReminder] Email failed:', err);

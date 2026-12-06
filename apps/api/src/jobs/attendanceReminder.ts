@@ -1,7 +1,7 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
-import { emailLayout, emailList } from '../utils/emailTemplate';
+import { emailLayout, emailList, escapeHtml } from '../utils/emailTemplate';
 import { addDays, pktDateKey, pktDayStart, pktWeekday } from '../utils/time';
 
 const DEFAULT_WORKING_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
@@ -78,7 +78,7 @@ export async function runAttendanceReminder(now: Date = new Date()): Promise<{ c
           subject: `Reminder: mark attendance for ${label}`,
           html: emailLayout({
             title: 'Attendance not marked yet',
-            bodyHtml: `<p>Hi ${teacher.name},</p><p>Attendance for <strong>${label}</strong> hasn't been marked today (${dateLabel}). Please mark it in EduPortal.</p><p>Nothing has been marked automatically.</p>`,
+            bodyHtml: `<p>Hi ${escapeHtml(teacher.name)},</p><p>Attendance for <strong>${escapeHtml(label)}</strong> hasn't been marked today (${dateLabel}). Please mark it in EduPortal.</p><p>Nothing has been marked automatically.</p>`,
           }),
         });
       } catch (err) {
@@ -106,7 +106,7 @@ export async function runAttendanceReminder(now: Date = new Date()): Promise<{ c
         subject: `${unmarked.length} class(es) have no attendance today`,
         html: emailLayout({
           title: `Attendance not marked — ${dateLabel}`,
-          bodyHtml: `<p>These classes at ${school.name} have no attendance for today. The class teachers have been reminded.</p>${emailList(unmarked)}`,
+          bodyHtml: `<p>These classes at ${escapeHtml(school.name)} have no attendance for today. The class teachers have been reminded.</p>${emailList(unmarked)}`,
         }),
       });
     } catch (err) {

@@ -455,18 +455,24 @@ Status: DONE (2026-12-07) — tested, merged to main.
 
 ----------------------------------------------------------------
 FIX PHASE 5 — BACKUP, UPLOADS & EMAIL SAFETY
-Status: PENDING
+Status: CODE DONE + TESTED (2026-12-07) — branch fix/phase-5-safety.
+        Tests: backup -> restore round trip on a scratch database
+        (every table identical by row checksum), 14 backup/email checks
+        with Cloudinary mocked, 12 upload checks, 3 escaping checks.
+        No schema change. Restore steps: README "Backup & restore".
+        Test note: Prisma loads apps/api/.env by itself, so test servers
+        must blank CLOUDINARY_* and RESEND_API_KEY explicitly.
 ----------------------------------------------------------------
 
-  [ ] C4  Real backup: export all tables (JSON via Prisma, or
+  [x] C4  Real backup: export all tables (JSON via Prisma, or
           pg_dump if available on Railway), compress, upload to
           Cloudinary (raw) — manual button + Sunday job. Email says
           "success" only when the file actually exists, with its
           size and link. Restore steps documented.
-  [ ] M5  /api/upload: allow-list of file types (pdf, doc/docx,
+  [x] M5  /api/upload: allow-list of file types (pdf, doc/docx,
           ppt/pptx, xls/xlsx, jpg, png, zip) and per-role size caps;
           reject html / svg / exe.
-  [ ] M6  Escape every user-entered value (names, titles, messages)
+  [x] M6  Escape every user-entered value (names, titles, messages)
           in email HTML templates.
 
   Test:

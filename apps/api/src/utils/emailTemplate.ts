@@ -3,15 +3,52 @@
 // system font stack, single-column layout (mobile responsive by default
 // since nothing is fixed-width beyond the 600px outer table).
 
+/**
+ * Text that came from users (names, titles, school names…) must never be
+ * pasted into email HTML as-is: a teacher named `<a href=…>` would become a
+ * real link in everyone's inbox. These helpers escape every plain string
+ * they're given; markup that is meant to stay markup is wrapped in SafeHtml
+ * (only built by this file's own helpers, or `safeHtml()` on fixed markup).
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export class SafeHtml {
+  constructor(readonly html: string) {}
+  toString(): string {
+    return this.html;
+  }
+}
+
+/** Marks fixed, trusted markup (never user input) so the helpers keep it. */
+export function safeHtml(html: string): SafeHtml {
+  return new SafeHtml(html);
+}
+
+export type EmailText = string | number | SafeHtml;
+
+function render(value: EmailText): string {
+  return value instanceof SafeHtml ? value.html : escapeHtml(value);
+}
+
 const SYSTEM_FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 export function emailLayout(params: {
-  title: string;
+  title: EmailText;
+  /** Already-built markup; escape user values inside it with escapeHtml(). */
   bodyHtml: string;
-  footerText?: string;
+  footerText?: EmailText;
 }): string {
-  const { title, bodyHtml, footerText = 'This is an automated message from EduPortal' } = params;
+  const { bodyHtml } = params;
+  const title = render(params.title);
+  const footerText = render(params.footerText ?? 'This is an automated message from EduPortal');
 
   return `<!doctype html>
 <html>
@@ -44,24 +81,27 @@ export function emailLayout(params: {
 </html>`;
 }
 
-export function emailSection(title: string, innerHtml: string): string {
+/** `innerHtml` is markup built from these helpers; the title is text. */
+export function emailSection(title: EmailText, innerHtml: string): string {
   return `<div style="margin-bottom:20px;border:1px solid #e1e0d9;border-radius:6px;padding:16px;">
-    <h3 style="margin:0 0 10px;font-size:14px;color:#0b0b0b;">${title}</h3>
+    <h3 style="margin:0 0 10px;font-size:14px;color:#0b0b0b;">${render(title)}</h3>
     ${innerHtml}
   </div>`;
 }
 
-export function emailStat(label: string, value: string | number): string {
-  return `<p style="margin:4px 0;font-size:13px;color:#52514e;"><strong style="color:#0b0b0b;">${label}:</strong> ${value}</p>`;
+export function emailStat(label: EmailText, value: EmailText): string {
+  return `<p style="margin:4px 0;font-size:13px;color:#52514e;"><strong style="color:#0b0b0b;">${render(label)}:</strong> ${render(value)}</p>`;
 }
 
-export function emailBadge(text: string, color: string): string {
-  return `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${color};color:#ffffff;font-size:12px;font-weight:600;">${text}</span>`;
+export function emailBadge(text: EmailText, color: string): SafeHtml {
+  return safeHtml(
+    `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${escapeHtml(color)};color:#ffffff;font-size:12px;font-weight:600;">${render(text)}</span>`
+  );
 }
 
-export function emailList(items: string[]): string {
+export function emailList(items: EmailText[]): string {
   if (items.length === 0) return '<p style="margin:4px 0;font-size:13px;color:#898781;">None</p>';
   return `<ul style="margin:4px 0;padding-left:18px;font-size:13px;color:#52514e;">${items
-    .map((i) => `<li style="margin:2px 0;">${i}</li>`)
+    .map((i) => `<li style="margin:2px 0;">${render(i)}</li>`)
     .join('')}</ul>`;
 }

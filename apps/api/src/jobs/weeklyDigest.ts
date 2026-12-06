@@ -2,6 +2,7 @@ import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { pktMonthStart } from '../utils/time';
 import { sendEmail } from '../utils/mailer';
+import { escapeHtml } from '../utils/emailTemplate';
 
 export function startWeeklyDigest(): void {
   // Every Monday at 08:00
@@ -51,7 +52,7 @@ export function startWeeklyDigest(): void {
           const gradesList = recentGrades
             .map(
               (g) =>
-                `<li>${g.submission.activity.subject.name} — ${g.submission.activity.title}: ${g.marks}/${g.submission.activity.totalMarks}</li>`
+                `<li>${escapeHtml(g.submission.activity.subject.name)} — ${escapeHtml(g.submission.activity.title)}: ${g.marks}/${g.submission.activity.totalMarks}</li>`
             )
             .join('');
 
@@ -60,7 +61,7 @@ export function startWeeklyDigest(): void {
               to: student.email,
               subject: 'Your EduPortal weekly digest',
               html: `
-                <p>Hi ${student.name}, here's your week ahead:</p>
+                <p>Hi ${escapeHtml(student.name)}, here's your week ahead:</p>
                 <p><strong>Pending tasks:</strong> ${pendingCount}</p>
                 <p><strong>Grades from last week:</strong></p>
                 <ul>${gradesList || '<li>No new grades this week</li>'}</ul>

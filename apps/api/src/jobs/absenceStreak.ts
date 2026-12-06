@@ -1,5 +1,6 @@
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
+import { escapeHtml } from '../utils/emailTemplate';
 
 /**
  * Sync check — called right after attendance is marked (not cron-scheduled).
@@ -36,7 +37,7 @@ export async function checkAbsenceStreak(
       await sendEmail({
         to: teacher.email,
         subject: 'EduPortal absence streak alert',
-        html: `<p>${student.name} has been marked absent for 3 consecutive days in ${subject.name}.</p>`,
+        html: `<p>${escapeHtml(student.name)} has been marked absent for 3 consecutive days in ${escapeHtml(subject.name)}.</p>`,
       });
     } catch (err) {
       console.warn('[absenceStreak] Teacher email failed:', err);
