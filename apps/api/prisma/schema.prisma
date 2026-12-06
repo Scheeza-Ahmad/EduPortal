@@ -83,6 +83,9 @@ model User {
   // students get a generated one). The user must pick their own password
   // before any other API call is allowed — see middleware/auth.ts.
   mustChangePassword Boolean   @default(false)
+  // Placeholder address made up by bulk import (no real inbox): no welcome
+  // email, no reset code. The admin hands out the temporary password.
+  noEmail            Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -128,6 +131,9 @@ model RefreshToken {
   expiresAt DateTime
   createdAt DateTime  @default(now())
   revokedAt DateTime?
+  // Set when this token was swapped for a new one on /refresh. Using it
+  // again after that means it was copied: every session of the user ends.
+  rotatedAt DateTime?
 
   user User @relation(fields: [userId], references: [id])
 
@@ -138,8 +144,9 @@ model PasswordResetToken {
   id        String   @id @default(cuid())
   userId    String
   otpHash   String // bcrypt hash of the 6-digit OTP
-  expiresAt DateTime // 10 minutes from creation
+  expiresAt DateTime // 10 minutes from creation (7 days for a welcome setup code)
   used      Boolean  @default(false)
+  attempts  Int      @default(0) // wrong codes entered; the code dies at 5
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])

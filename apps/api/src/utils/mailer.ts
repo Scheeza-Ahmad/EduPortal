@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { prisma } from './prisma';
 
 interface SendEmailInput {
   to: string;
@@ -8,6 +9,16 @@ interface SendEmailInput {
 }
 
 export async function sendEmail({ to, subject, html, attachments }: SendEmailInput): Promise<void> {
+  // Accounts from bulk import have a made-up address with no inbox behind it.
+  const placeholder = await prisma.user.findFirst({
+    where: { email: { equals: to, mode: 'insensitive' }, noEmail: true },
+    select: { id: true },
+  });
+  if (placeholder) {
+    console.info(`[mailer] Skipped "${subject}": ${to} is a placeholder address (no inbox).`);
+    return;
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {

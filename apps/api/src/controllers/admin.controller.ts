@@ -378,7 +378,6 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
         email,
         role: 'student',
         schoolName: school?.name ?? 'your school',
-        password,
       });
     } catch (err) {
       console.warn('[createStudent] Welcome email failed:', err);
@@ -692,10 +691,7 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
     return;
   }
 
-  const [school, settings] = await Promise.all([
-    prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } }),
-    prisma.schoolSettings.findUnique({ where: { schoolId }, select: { schoolDomain: true } }),
-  ]);
+  const settings = await prisma.schoolSettings.findUnique({ where: { schoolId }, select: { schoolDomain: true } });
   const schoolDomain = parsed.data.schoolDomain ?? settings?.schoolDomain ?? 'school';
 
   // Sort alphabetically, then compute how many can actually fit.
@@ -740,6 +736,10 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
           email,
           password: hashedPassword,
           mustChangePassword: true,
+          // Made-up address: no inbox behind it, so no emails are sent to
+          // it (welcome, reset codes, alerts). The admin hands out the
+          // temporary password from the import result.
+          noEmail: true,
           role: 'student',
           schoolId,
           studentProfile: { create: { classId, rollNo } },
@@ -748,18 +748,6 @@ export async function bulkImportStudentsByName(req: AuthRequest, res: Response):
 
       created.push({ name, email, password, rollNo });
       nextRollNo += 1;
-
-      try {
-        await sendWelcomeEmail({
-          name,
-          email,
-          role: 'student',
-          schoolName: school?.name ?? 'your school',
-          password,
-        });
-      } catch (err) {
-        console.warn('[bulkImportStudentsByName] Welcome email failed:', err);
-      }
 
       void studentUser;
     } catch (err) {
@@ -862,7 +850,6 @@ export async function createTeacher(req: AuthRequest, res: Response): Promise<vo
         email,
         role: 'teacher',
         schoolName: school?.name ?? 'your school',
-        password,
       });
     } catch (err) {
       console.warn('[createTeacher] Welcome email failed:', err);
@@ -2454,7 +2441,6 @@ export async function createParent(req: AuthRequest, res: Response): Promise<voi
         email,
         role: 'parent',
         schoolName: school?.name ?? 'your school',
-        password,
       });
     } catch (err) {
       console.warn('[createParent] Welcome email failed:', err);
@@ -2584,6 +2570,7 @@ export async function assignCoordinator(req: AuthRequest, res: Response): Promis
         email: existing.email,
         role: 'coordinator',
         schoolName: school?.name ?? 'your school',
+        includeSetupCode: false,
       });
     } catch (err) {
       console.warn('[assignCoordinator] Welcome email failed:', err);
@@ -2705,6 +2692,7 @@ export async function createCoordinator(req: AuthRequest, res: Response): Promis
           email: existing.email,
           role: 'coordinator',
           schoolName: school?.name ?? 'your school',
+          includeSetupCode: false,
         });
       } catch (err) {
         console.warn('[createCoordinator] Welcome email failed:', err);
@@ -2743,7 +2731,6 @@ export async function createCoordinator(req: AuthRequest, res: Response): Promis
         email: email as string,
         role: 'coordinator',
         schoolName: school?.name ?? 'your school',
-        password,
       });
     } catch (err) {
       console.warn('[createCoordinator] Welcome email failed:', err);
@@ -2939,7 +2926,6 @@ export async function createFinanceUser(req: AuthRequest, res: Response): Promis
         email,
         role: 'finance',
         schoolName: school?.name ?? 'your school',
-        password,
       });
     } catch (err) {
       console.warn('[createFinanceUser] Welcome email failed:', err);

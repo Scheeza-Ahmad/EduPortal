@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AxiosError } from 'axios';
 import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react';
@@ -156,6 +156,16 @@ export default function LoginPage() {
   const [resetError, setResetError] = useState<string | null>(null);
 
   const colors = COLOR_STYLES[selectedRole.color];
+
+  // The welcome email links to /login?setup=<email>: open straight on the
+  // "enter code + choose password" step with the email filled in.
+  useEffect(() => {
+    const setupEmail = new URLSearchParams(window.location.search).get('setup');
+    if (!setupEmail) return;
+    setForgotEmail(setupEmail);
+    setForgotNotice('Enter the 6-digit code from your welcome email and choose your password.');
+    setStep('forgot-reset');
+  }, []);
 
   function chooseRole(role: RoleInfo) {
     setSelectedRole(role);

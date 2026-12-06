@@ -10,6 +10,7 @@ import { AccessTokenPayload, AuthRequest } from '../middleware/auth';
 import { sendSuspiciousLoginAlert } from '../jobs/suspiciousLogin';
 import { emailSchema } from '../utils/email';
 import { getDummyHash } from '../utils/password';
+import { createPasswordCode, MAX_CODE_ATTEMPTS } from '../utils/resetCode';
 
 // Build the timing-safe dummy hash at startup, not on the first unknown-email
 // login (which would otherwise be noticeably slower than the rest).
@@ -18,6 +19,9 @@ void getDummyHash();
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_PATH = '/api/auth';
 const OTP_EXPIRY_MINUTES = 10;
+// Two tabs refreshing at the same moment both send the same cookie; the
+// loser of that race is not an attack. Reuse later than this is.
+const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
 // Failed-login tracker, keyed by IP. In-memory — resets on server restart,
 // which is fine for a brute-force *alert*, not a hard security boundary.
@@ -281,6 +285,21 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   const tokenHash = hashToken(rawToken);
   const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
 
+  if (stored?.rotatedAt && Date.now() - stored.rotatedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+    // This token was already exchanged for a new one, yet someone is using
+    // it again: it was copied. End every session of this user.
+    await prisma.refreshToken.updateMany({
+      where: { userId: stored.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await prisma.auditLog.create({
+      data: { userId: stored.userId, action: 'REFRESH_TOKEN_REUSE', targetTable: 'RefreshToken', targetId: stored.id, ip: req.ip },
+    });
+    res.clearCookie(REFRESH_COOKIE_NAME, baseCookieOptions());
+    send(res, 401, undefined, 'Session ended for security reasons. Please sign in again.');
+    return;
+  }
+
   if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
     send(res, 401, undefined, 'Refresh token no longer valid');
     return;
@@ -292,11 +311,17 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // Rotate: revoke the used refresh token, issue a new one + new access token.
-  await prisma.refreshToken.update({
-    where: { id: stored.id },
-    data: { revokedAt: new Date() },
+  // Rotate: retire the used refresh token, issue a new one + new access
+  // token. Conditional, so two simultaneous refreshes can't both rotate it.
+  const now = new Date();
+  const { count } = await prisma.refreshToken.updateMany({
+    where: { id: stored.id, revokedAt: null },
+    data: { revokedAt: now, rotatedAt: now },
   });
+  if (count === 0) {
+    send(res, 401, undefined, 'Refresh token no longer valid');
+    return;
+  }
   await issueRefreshToken(user.id, res);
 
   // The user comes back too: the access token lives in memory only, so after
@@ -323,17 +348,9 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
   const user = await findUserByEmail(email);
 
   // Always respond the same way — don't reveal whether the email exists.
-  if (user && user.isActive) {
-    const otp = crypto.randomInt(100000, 999999).toString();
-    const otpHash = await bcrypt.hash(otp, 12);
-
-    await prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        otpHash,
-        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
-      },
-    });
+  // Placeholder addresses from bulk import have no inbox: nothing to send.
+  if (user && user.isActive && !user.noEmail) {
+    const otp = await createPasswordCode(user.id, OTP_EXPIRY_MINUTES);
 
     await sendEmail({
       to: user.email,
@@ -380,23 +397,59 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     return;
   }
 
+  if (resetToken.attempts >= MAX_CODE_ATTEMPTS) {
+    send(res, 400, undefined, 'Too many wrong codes. Request a new code.');
+    return;
+  }
+
   const otpMatches = await bcrypt.compare(otp, resetToken.otpHash);
   if (!otpMatches) {
+    // Count the miss; the 5th one kills the code, so a 6-digit code can't
+    // be guessed by trying.
+    const updated = await prisma.passwordResetToken.update({
+      where: { id: resetToken.id },
+      data: { attempts: { increment: 1 } },
+    });
+    if (updated.attempts >= MAX_CODE_ATTEMPTS) {
+      await prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { used: true } });
+      send(res, 400, undefined, 'Too many wrong codes. Request a new code.');
+      return;
+    }
     send(res, 400, undefined, 'Invalid or expired code');
     return;
   }
 
   const hashedPassword = await bcrypt.hash(newPassword, 12);
 
-  await prisma.$transaction([
+  // Claim the code atomically: two requests with the same code can't both
+  // reset the password.
+  const claimed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.passwordResetToken.updateMany({
+      where: { id: resetToken.id, used: false },
+      data: { used: true },
+    });
+    if (count === 0) return false;
     // The user chose this password themselves, so any pending forced change
     // is satisfied.
-    prisma.user.update({
+    await tx.user.update({
       where: { id: user.id },
       data: { password: hashedPassword, mustChangePassword: false },
-    }),
-    prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { used: true } }),
-  ]);
+    });
+    // Whoever knew the old password is signed out everywhere.
+    await tx.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return true;
+  });
+  if (!claimed) {
+    send(res, 400, undefined, 'Invalid or expired code');
+    return;
+  }
+
+  await prisma.auditLog.create({
+    data: { userId: user.id, action: 'PASSWORD_RESET', targetTable: 'User', targetId: user.id, ip: req.ip },
+  });
 
   send(res, 200, { message: 'Password reset successful' });
 }

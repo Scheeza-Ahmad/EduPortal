@@ -401,8 +401,8 @@ Status: DONE (2026-12-05) — tested, merged to main.
         Tests: 27 API checks + browser double-click check on a local
         test DB; old (main) API checked against the new DECIMAL columns
         (still reads/writes fine, so DB can go first).
-        Supabase: finance tables backed up to
-        Desktop/eduportal-backups/finance-before-decimal-*.json; all
+        Supabase: finance tables backed up first (backup file deleted
+        on request after the check passed, 2026-12-05); all
         values fit DECIMAL(12,2) unchanged. db push applied; all 33
         money values re-checked against the backup: identical.
 ----------------------------------------------------------------

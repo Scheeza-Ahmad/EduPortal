@@ -485,7 +485,6 @@ export async function createSchoolAdmin(req: AuthRequest, res: Response): Promis
       email,
       role: 'school_admin',
       schoolName: school.name,
-      password,
     });
   } catch (err) {
     console.warn('[createSchoolAdmin] Welcome email failed:', err);
@@ -860,6 +859,16 @@ export async function impersonateUser(req: AuthRequest, res: Response): Promise<
   const targetUser = await prisma.user.findUnique({ where: { id: userId } });
   if (!targetUser || !targetUser.isActive) {
     send(res, 404, undefined, 'User not found');
+    return;
+  }
+  // A platform admin can't take over another platform admin's account.
+  if (targetUser.role === 'super_admin') {
+    send(res, 403, undefined, 'Another super admin cannot be impersonated');
+    return;
+  }
+  // An impersonation token can't be used to start another impersonation.
+  if (req.user!.impersonatedBy) {
+    send(res, 403, undefined, 'Already impersonating');
     return;
   }
 
