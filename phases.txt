@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 4 — Auth hardening & account safety
-      (Fix Phases 1–3 DONE + merged to main, 2026-12-05)
+  >>> ACTIVE: FIX PHASE 5 — Backup, uploads & email safety
+      (Fix Phases 1–4 DONE + merged to main, 2026-12-07)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -426,10 +426,11 @@ Status: DONE (2026-12-05) — tested, merged to main.
 
 ----------------------------------------------------------------
 FIX PHASE 4 — AUTH HARDENING & ACCOUNT SAFETY
-Status: CODE DONE + TESTED (2026-12-07) — branch fix/phase-4-auth.
+Status: DONE (2026-12-07) — tested, merged to main.
         Tests: 28 API checks, 7 welcome-email checks, 4 browser checks
         (temporary local Postgres; Docker is no longer installed).
-        Supabase db push (3 new columns, additive) still to run.
+        Supabase: db push applied (3 additive columns); the 1 student
+        with a generated @<schoolDomain>.edu address marked noEmail.
         L2 decision: no impersonation UI; endpoint kept for super admin
         but it can't target a super admin or be chained.
 ----------------------------------------------------------------
@@ -663,7 +664,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 4 next)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 5 next)
 
 ================================================================
 END OF FILE
