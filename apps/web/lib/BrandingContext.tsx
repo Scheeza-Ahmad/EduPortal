@@ -2,6 +2,7 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { useAuthStore } from './store';
 
 export interface Branding {
   portalName: string;
@@ -32,14 +33,44 @@ function isDefaultBranding(b: Branding): boolean {
   return b.primaryColor === defaultBranding.primaryColor;
 }
 
-const STORAGE_KEY = 'school_branding';
+// Each school's look is cached under its own key, so two schools used on
+// the same PC never see each other's colors. The old single shared key is
+// only ever deleted now (see LEGACY_KEY below).
+const KEY_PREFIX = 'school_branding:';
+const LEGACY_KEY = 'school_branding';
+// Which school logged in last on this browser — lets a portal page paint
+// the right look before the session is restored after a reload.
+const LAST_SCHOOL_KEY = 'school_branding_last';
+// A super admin's "preview this portal" draft. Read only by a login tab
+// opened with ?brandingPreview=1, never by a real portal.
+const PREVIEW_KEY = 'school_branding_preview';
+
+function readSchoolBranding(schoolId: string): Branding | null {
+  try {
+    const saved = localStorage.getItem(KEY_PREFIX + schoolId);
+    return saved ? (JSON.parse(saved) as Branding) : null;
+  } catch {
+    return null; // localStorage unavailable or invalid JSON
+  }
+}
+
+/** Opens the login page in a new tab painted with `draft`, without touching
+ * any school's saved branding. */
+export function openBrandingPreview(draft: Branding): void {
+  try {
+    localStorage.setItem(PREVIEW_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore — the preview tab just shows the default look
+  }
+  window.open('/login?brandingPreview=1', '_blank', 'noopener,noreferrer');
+}
 
 interface BrandingContextValue {
   branding: Branding;
   setBranding: (b: Branding) => void;
-  /** Clears any saved school branding and repaints the DOM back to the
-   * shadcn defaults — used by the Super Admin portal, which never shows a
-   * school's look regardless of what's saved from a previous login. */
+  /** Repaints the DOM back to the shadcn defaults — used by the Super Admin
+   * portal, which never shows a school's look. Schools' saved branding is
+   * left alone. */
   resetToDefaultBranding: () => void;
 }
 
@@ -111,43 +142,69 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   // redirects straight to /login, so it never needs a real value either.
   const isLoginPage = pathname === null || pathname === '/' || pathname.startsWith('/login');
 
-  useEffect(() => {
-    if (isLoginPage) {
-      applyBrandingToDOM(defaultBranding);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Branding;
-        setBrandingState(parsed);
-        applyBrandingToDOM(parsed);
-        return;
-      }
-    } catch {
-      // ignore — localStorage may be unavailable or hold invalid JSON
-    }
-    applyBrandingToDOM(defaultBranding);
-  }, [isLoginPage]);
+  const schoolId = useAuthStore((state) => state.user?.schoolId ?? null);
 
-  function setBranding(b: Branding) {
-    setBrandingState(b);
+  useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(b));
+      localStorage.removeItem(LEGACY_KEY);
     } catch {
       // ignore
     }
-    // Written to localStorage either way (the next portal page picks it up
-    // on mount), but only painted to the DOM once we're actually off the
-    // login page — logging in shouldn't flash the new colors before the
-    // redirect even happens.
+  }, []);
+
+  useEffect(() => {
+    if (isLoginPage) {
+      let preview: Branding | null = null;
+      try {
+        if (new URLSearchParams(window.location.search).get('brandingPreview') === '1') {
+          const saved = localStorage.getItem(PREVIEW_KEY);
+          preview = saved ? (JSON.parse(saved) as Branding) : null;
+        }
+      } catch {
+        // ignore
+      }
+      applyBrandingToDOM(preview ?? defaultBranding);
+      return;
+    }
+    // The signed-in user's school decides the look. Before the session is
+    // restored, fall back to the school that logged in last on this browser.
+    let id = schoolId;
+    if (!id) {
+      try {
+        id = localStorage.getItem(LAST_SCHOOL_KEY);
+      } catch {
+        id = null;
+      }
+    }
+    const saved = id ? readSchoolBranding(id) : null;
+    setBrandingState(saved ?? defaultBranding);
+    applyBrandingToDOM(saved ?? defaultBranding);
+  }, [isLoginPage, schoolId]);
+
+  function setBranding(b: Branding) {
+    setBrandingState(b);
+    // Saved under the signed-in user's school (set just before this at
+    // login). A user with no school, i.e. the super admin, saves nothing.
+    const id = useAuthStore.getState().user?.schoolId;
+    try {
+      if (id) {
+        localStorage.setItem(KEY_PREFIX + id, JSON.stringify(b));
+        localStorage.setItem(LAST_SCHOOL_KEY, id);
+      } else {
+        localStorage.removeItem(LAST_SCHOOL_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    // Only painted once we're off the login page — logging in shouldn't
+    // flash the new colors before the redirect even happens.
     if (!isLoginPage) applyBrandingToDOM(b);
   }
 
   function resetToDefaultBranding() {
     setBrandingState(defaultBranding);
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LAST_SCHOOL_KEY);
     } catch {
       // ignore
     }

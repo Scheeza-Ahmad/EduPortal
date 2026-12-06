@@ -28,7 +28,6 @@ import {
   deleteSubject,
   deleteTeacher,
   deleteTimetableSlot,
-  createParent,
   deactivateFinanceUser,
   addTeacherSubjectPool,
   getAdminLeaveRequests,
@@ -51,7 +50,6 @@ import {
   getTeacherSubjectPool,
   getTimetableSettings,
   globalSearch,
-  getParents,
   getReportCard,
   getSchoolBrandingSelf,
   getSchoolFeaturesSelf,
@@ -64,7 +62,6 @@ import {
   getTeachers,
   getTimetableForClass,
   getWingReports,
-  linkParentChildren,
   reactivateFinanceUser,
   rejectWingReport,
   removeCoordinator,
@@ -159,11 +156,6 @@ router.get('/report-cards/:studentId', requireFeature('featureReportCards'), get
 router.get('/calendar', requireFeature('featureCalendar'), getCalendar);
 router.post('/calendar', requireFeature('featureCalendar'), createCalendarDate);
 router.delete('/calendar/:id', requireFeature('featureCalendar'), deleteCalendarDate);
-
-// Parents
-router.get('/parents', getParents);
-router.post('/parents', createParent);
-router.patch('/parents/:id/children', linkParentChildren);
 
 // Finance user management
 router.post('/finance/create-user', requireFeature('featureFinance'), createFinanceUser);

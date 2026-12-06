@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { openBrandingPreview } from '@/lib/BrandingContext';
 import { dynamicChart } from '@/lib/dynamicChart';
 import { CHART_COLORS } from '@/lib/chartColors';
 
@@ -219,28 +220,24 @@ export default function SuperAdminDashboardPage() {
         }>;
       }>(`/api/super/schools/${school.id}/branding`);
       const b = res.data.data;
-      // Temporarily stage this school's branding where the login page (and
-      // every portal layout after it) already knows to look, then open a
-      // fresh tab so this session's own view is never disturbed.
-      localStorage.setItem(
-        'school_branding',
-        JSON.stringify({
-          portalName: b.portalName || school.name,
-          logoUrl: b.logoUrl ?? null,
-          primaryColor: b.primaryColor || '#1a56db',
-          sidebarColor: b.sidebarColor ?? null,
-          accentColor: b.accentColor || '#f97316',
-          fontFamily: b.fontFamily || 'Inter',
-          loginBgColor: b.loginBgColor || '#ffffff',
-          loginMessage: b.loginMessage ?? null,
-        })
-      );
+      // Opens this school's look in a new tab without touching any saved
+      // branding, so this session and real school users are never disturbed.
+      openBrandingPreview({
+        portalName: b.portalName || school.name,
+        logoUrl: b.logoUrl ?? null,
+        primaryColor: b.primaryColor || '#1a56db',
+        sidebarColor: b.sidebarColor ?? null,
+        accentColor: b.accentColor || '#f97316',
+        fontFamily: b.fontFamily || 'Inter',
+        loginBgColor: b.loginBgColor || '#ffffff',
+        loginMessage: b.loginMessage ?? null,
+      });
     } catch {
-      // ignore — the new tab just won't be pre-branded
+      // The branding couldn't be loaded — open the plain login page instead.
+      window.open('/login', '_blank', 'noopener,noreferrer');
     } finally {
       setViewingPortalId(null);
     }
-    window.open('/login', '_blank', 'noopener,noreferrer');
   }
 
   useEffect(() => {

@@ -13,12 +13,14 @@
 **Developer:** Scheeza Ahmad (AI/ML Engineer, AWS Lead, Scrum Master)
 **GitHub:** Scheeza-Ahmad
 **Mode:** Demo for one school | Free tier only | End-to-end complete build
-**Stage:** Phase 1 in progress — Auth + Super Admin
+**Stage:** Feature build done. Now working through the audit fix phases
+(see phases.txt: Fix Phases 1–5 done, Fix Phase 6 in progress).
 
 EduPortal is a full-stack school management portal covering:
 authentication, role-based access, student profiles, timetable,
 subjects, activities, submissions, grading, attendance, announcements,
-parent access, and smart automations — all on free tier hosting.
+leave requests, coordinator wing reports, school finance (fees, payments,
+receipts) and smart automations — all on free tier hosting.
 
 ---
 
@@ -62,146 +64,71 @@ parent access, and smart automations — all on free tier hosting.
 
 ## Roles
 
-| Role         | Scope              | Key Responsibility                        |
-|--------------|--------------------|-------------------------------------------|
-| super_admin  | Platform-wide      | Schools, billing, audit, backups          |
-| school_admin | One school         | Students, teachers, timetable, reports    |
-| teacher      | Assigned subjects  | Activities, grading, attendance           |
-| student      | Own data only      | View, submit, track progress              |
-| parent       | Child's data only  | Read-only, alerts, consent forms          |
+| Role         | Scope              | Key Responsibility                                   |
+|--------------|--------------------|------------------------------------------------------|
+| super_admin  | Platform-wide      | Schools, branding, features, audit, backups          |
+| school_admin | One school         | Students, teachers, classes, timetable, reports      |
+| coordinator  | One wing (junior/senior) | Oversees teachers, reviews monthly reports, wing report |
+| teacher      | Assigned subjects  | Activities, grading, attendance, monthly report      |
+| finance      | One school         | Fee setup, student fees, payments, receipts, reports |
+| student      | Own data only      | View, submit, track progress, fees, leave requests   |
+| parent       | — (not built)      | Enum value kept in the DB only; no portal or routes  |
 
 Super admin account is SEEDED — never self-registerable.
-All other accounts created by the role above them.
+All other accounts created by the role above them (school admin creates
+teachers, students, coordinators and finance users).
+A coordinator is a teacher with `isCoordinator` + `coordinatorWing` set.
+
+Per-school features are switched on/off by the super admin
+(`School` feature flags, checked by `requireFeature` on the API and
+`hasFeature` on the web): featureAttendance, featureTimetable,
+featureAnnouncements, featureReportCards, featureBadges, featureCalendar,
+featureLeaveRequests, featureMonthlyReports, featureCoordinator,
+featureFinance, featureConsentForms, featureAiInsights, featureSms,
+featureUrdu.
 
 ---
 
 ## Prisma Schema (models — high level)
 
-```prisma
-model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  password     String   // bcrypt hashed, never returned in response
-  role         Role     // super_admin | school_admin | teacher | student | parent
-  schoolId     String?  // null for super_admin
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-}
+Source of truth: `apps/api/prisma/schema.prisma`. Applied to Supabase with
+`prisma db push` (no migration history yet — baseline planned in Fix Phase 10).
 
-model School {
-  id        String   @id @default(cuid())
-  name      String
-  city      String
-  adminId   String?
-  isActive  Boolean  @default(true)
-  features  Json     // { parentPortal, aiFeatures, smsNotify, urdu }
-  createdAt DateTime @default(now())
-}
+- **Auth & users:** User (role, schoolId, isActive, noEmail,
+  mustChangePassword), RefreshToken (rotatedAt for reuse detection),
+  PasswordResetToken (attempts, max 5), AuditLog, Notification
+- **School:** School (feature flags, branding), SchoolSettings,
+  AcademicDate
+- **Academics:** Class, Subject, ClassSubjectTemplate, TeacherSubject,
+  TeacherProfile, StudentProfile, ParentProfile (unused), TimetableSlot
+- **Work & results:** Activity, Submission, Grade, Attendance, Badge
+- **Communication:** Announcement, LeaveRequest (student), TeacherLeave,
+  ConsentForm, ConsentResponse
+- **Coordinator:** MonthlyReport (teacher → coordinator), WingReport
+  (coordinator → admin)
+- **Finance:** FeeStructure, StudentFee, FeePayment (idempotencyKey),
+  DiscountPolicy, LateFeeRule, ReceiptCounter, FinanceReport
 
-model Class {
-  id       String @id @default(cuid())
-  schoolId String
-  name     String  // e.g. "Class 9"
-  section  String  // e.g. "A"
-}
+Enums: Role, ActivityType, AttendanceStatus, BadgeType, LeaveStatus, Wing,
+FeeStatus, ReportStatus.
 
-model Subject {
-  id          String @id @default(cuid())
-  name        String
-  classId     String
-  teacherId   String
-  creditHours Int
-}
-
-model StudentProfile {
-  id       String @id @default(cuid())
-  userId   String @unique
-  classId  String
-  rollNo   String
-  parentId String?
-}
-
-model Activity {
-  id         String       @id @default(cuid())
-  subjectId  String
-  type       ActivityType // assignment | quiz | project | presentation
-  title      String
-  description String?
-  dueDate    DateTime
-  totalMarks Int
-  fileUrl    String?      // Cloudinary URL
-  isDraft    Boolean      @default(false)
-  createdAt  DateTime     @default(now())
-}
-
-model Submission {
-  id          String   @id @default(cuid())
-  activityId  String
-  studentId   String
-  fileUrl     String?  // Cloudinary URL
-  textContent String?
-  submittedAt DateTime @default(now())
-  isLate      Boolean  @default(false)
-}
-
-model Grade {
-  id           String   @id @default(cuid())
-  submissionId String   @unique
-  marks        Float
-  feedback     String?
-  gradedAt     DateTime @default(now())
-}
-
-model Attendance {
-  id        String           @id @default(cuid())
-  studentId String
-  subjectId String
-  date      DateTime
-  status    AttendanceStatus // present | absent | late
-}
-
-model AuditLog {
-  id          String   @id @default(cuid())
-  userId      String
-  action      String
-  targetTable String?
-  targetId    String?
-  ip          String?
-  createdAt   DateTime @default(now())
-}
-
-model Notification {
-  id        String   @id @default(cuid())
-  userId    String
-  type      String
-  message   String
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-}
-
-model Badge {
-  id        String   @id @default(cuid())
-  studentId String
-  type      String   // perfect_week | top_of_class | streak_7
-  awardedAt DateTime @default(now())
-}
-```
+Money fields are `Decimal @db.Decimal(12, 2)` — never Float.
 
 ---
 
 ## Build Order
 
-Building one role at a time — fully — before moving to next.
+Feature build (Phases 0–7 in phases.txt) is done for super admin, school
+admin, coordinator, teacher, finance and student. The parent portal was
+dropped.
 
-- [x] Phase 0 — Setup & Architecture
-- [ ] Phase 1 — Auth + Super Admin        ← CURRENT
-- [ ] Phase 2 — School Admin
-- [ ] Phase 3 — Teacher
-- [ ] Phase 4 — Student
-- [ ] Phase 5 — Parent
-- [ ] Phase 6 — AI + i18n + PWA
-- [ ] Phase 7 — Testing + Deployment
+Current work: the audit fix phases in phases.txt, one at a time, each
+tested before the next.
+
+- [x] Fix Phases 1–5 — auth, data integrity, money, sessions, backups/uploads
+- [ ] Fix Phase 6 — frontend bugs & cleanup        ← CURRENT
+- [ ] Fix Phases 7–9 — design foundation, page redesign, transitions
+- [ ] Fix Phase 10 — tests, CI, migration baseline, docs
 
 ---
 
@@ -212,22 +139,23 @@ eduportal/
 ├── apps/
 │   ├── web/                        # Next.js frontend
 │   │   ├── app/
-│   │   │   ├── (auth)/             # /login, /forgot-password
-│   │   │   ├── super-admin/        # /super-admin/dashboard, /schools, /audit
-│   │   │   ├── admin/              # /admin/dashboard, /students, /timetable
-│   │   │   ├── teacher/            # /teacher/dashboard, /activities
-│   │   │   ├── student/            # /student/dashboard, /submit
-│   │   │   └── parent/             # /parent/dashboard, /child
-│   │   ├── components/             # Shared UI (navbar, sidebar, table)
-│   │   └── lib/                    # apiClient, hooks, utils
+│   │   │   ├── (auth)/             # /login, /change-password
+│   │   │   ├── super-admin/        # dashboard, schools, audit, backup
+│   │   │   ├── admin/              # school admin portal
+│   │   │   ├── coordinator/        # coordinator portal
+│   │   │   ├── teacher/            # teacher portal
+│   │   │   ├── finance/            # finance portal (setup wizard first)
+│   │   │   └── student/            # student portal
+│   │   ├── components/             # Shared UI (shadcn/ui in components/ui)
+│   │   └── lib/                    # api client, store, Branding/Features contexts, dates
 │   └── api/                        # Express backend
 │       ├── src/
-│       │   ├── routes/             # auth.ts, super.ts, admin.ts, teacher.ts...
+│       │   ├── routes/             # auth, super, admin, coordinator, teacher, finance, student, upload
 │       │   ├── controllers/        # Business logic per route
-│       │   ├── middleware/         # auth.ts, rbac.ts, rateLimit.ts, validate.ts
-│       │   ├── services/           # db queries, cloudinary, resend, pdf
-│       │   ├── jobs/               # All cron job files
-│       │   └── utils/              # helpers, audit.ts, response.ts
+│       │   ├── middleware/         # auth.ts, rbac.ts, featureCheck.ts, errorHandler.ts
+│       │   ├── jobs/               # Cron + on-event job files
+│       │   └── utils/              # audit, mailer, emailTemplate, money, time, backup, uploadPolicy...
+│       ├── scripts/restore-backup.ts
 │       └── prisma/
 │           ├── schema.prisma
 │           └── seed.ts             # Seeds super admin account
@@ -250,62 +178,30 @@ Every endpoint returns:
 
 ## API Routes
 
+Full list: `apps/api/src/routes/*.ts`. Main groups:
+
 ```
-# Auth
-POST   /api/auth/login
-POST   /api/auth/logout
-POST   /api/auth/refresh
-POST   /api/auth/forgot-password
-POST   /api/auth/reset-password
-
-# Super Admin
-GET    /api/super/stats
-GET    /api/super/schools
-POST   /api/super/schools
-PATCH  /api/super/schools/:id
-DELETE /api/super/schools/:id         # soft delete
-PATCH  /api/super/schools/:id/features
-GET    /api/super/audit-logs
-POST   /api/super/backup
-POST   /api/super/impersonate/:userId
-
-# School Admin
-GET    /api/admin/stats
-GET    /api/admin/students
-POST   /api/admin/students
-PATCH  /api/admin/students/:id
-POST   /api/admin/students/bulk-import
-GET    /api/admin/teachers
-POST   /api/admin/teachers
-PATCH  /api/admin/teachers/:id
-GET    /api/admin/classes
-POST   /api/admin/classes
-GET    /api/admin/timetable
-POST   /api/admin/timetable
-GET    /api/admin/report-cards/:studentId
-
-# Teacher
-GET    /api/teacher/subjects
-GET    /api/teacher/activities
-POST   /api/teacher/activities
-PATCH  /api/teacher/activities/:id
-GET    /api/teacher/submissions/:activityId
-PATCH  /api/teacher/submissions/:id/grade
-POST   /api/teacher/attendance
-
-# Student
-GET    /api/student/dashboard
-GET    /api/student/activities
-POST   /api/student/submit/:activityId
-GET    /api/student/grades
-GET    /api/student/attendance
-GET    /api/student/grade-card
-
-# Parent
-GET    /api/parent/children
-GET    /api/parent/child/:studentId/grades
-GET    /api/parent/child/:studentId/attendance
-GET    /api/parent/child/:studentId/timetable
+/api/auth         login, logout, refresh, forgot-password, reset-password, change-password
+/api/super        stats, analytics, users, schools (+ admin, branding, features),
+                  audit-logs, backup, backup/download, impersonate/:userId
+/api/admin        dashboard, stats, students (+ bulk-import, bulk-import-names),
+                  teachers (+ subjects, coordinator), coordinators, classes,
+                  class-subjects, subjects, timetable (+ check-conflict, auto-generate),
+                  announcements, report-cards, calendar, finance/users,
+                  wing-reports, leave-requests, staff-leaves, consent-forms,
+                  at-risk-students, search, school-settings
+/api/coordinator  dashboard, teachers, reports, students, announcements,
+                  wing-report, teacher-leaves
+/api/teacher      dashboard, subjects, classes, activities, submissions, attendance,
+                  timetable, announcements, leave-requests, leave, monthly-report,
+                  class-fees, fee-defaulters
+/api/finance      school-info, setup (settings, late-fee-rule), discount-policies,
+                  fee-structure, student-fees, payments (Idempotency-Key header),
+                  stats, reports
+/api/student      dashboard, subjects, activities, submit, submissions, grades,
+                  grade-card, attendance, timetable, notifications, badges, fees,
+                  leave-request(s), ai-insights
+/api/upload       POST — file checked by extension, MIME and magic bytes
 ```
 
 ---
@@ -315,7 +211,7 @@ GET    /api/parent/child/:studentId/timetable
 ```
 1. POST /api/auth/login
    → validate with Zod
-   → check rate limit (5 attempts / IP / 15min)
+   → check rate limits (5 attempts / account / 15min, 30 / IP / 15min)
    → bcrypt.compare(password, hash)
    → generate accessToken (15min, JWT, signed with ACCESS_SECRET)
    → generate refreshToken (7d, JWT, signed with REFRESH_SECRET)
@@ -330,9 +226,13 @@ GET    /api/parent/child/:studentId/timetable
 3. Token expired (401):
    → frontend calls POST /api/auth/refresh
    → server reads httpOnly cookie, verifies refreshToken
-   → issues new accessToken
-   → returns it
+   → rotates it: old token marked revoked + rotatedAt, new pair issued
+   → a revoked token reused after a 30s grace = theft → all sessions revoked
 ```
+
+Reset and account-setup codes live in PasswordResetToken (max 5 wrong
+tries). New accounts get a 7-day setup code by email — no password is
+ever emailed. Accounts with `noEmail` (bulk import by name) get no email.
 
 ---
 
@@ -358,30 +258,45 @@ router.post('/activities', requireRole('teacher'), createActivity);
 
 ## Automation Jobs (all in apps/api/src/jobs/)
 
-| File                    | Schedule            | What it does                            |
-|-------------------------|---------------------|-----------------------------------------|
-| weeklyBackup.ts         | Sun 00:00           | DB export → Cloudinary                  |
-| monthlyReport.ts        | 1st 08:00           | PDF health report → super admin email   |
-| storageWarning.ts       | Daily check         | Alert if Cloudinary > 80%               |
-| suspiciousLogin.ts      | Real-time (sync)    | 3 failed logins → super admin email     |
-| timetableConflict.ts    | On save (sync)      | Teacher/room double booking check       |
-| attendanceAlert.ts      | Daily 18:00         | Students < 75% → admin + parent alert   |
-| dueDateLock.ts          | On due date (sync)  | Auto-close submission portal            |
-| ungradedReminder.ts     | Daily 10:00         | Submissions ungraded 3+ days → teacher  |
-| performanceSnapshot.ts  | Fri 17:00           | Class avg → teacher email               |
-| absenceStreak.ts        | On mark (sync)      | 3-day absence → alert teacher + parent  |
-| dueDateReminder.ts      | Hourly              | 24hr + 2hr reminders → student email    |
-| weeklyDigest.ts         | Mon 08:00           | Progress summary → student email        |
-| badgeAward.ts           | On event (sync)     | Milestone hit → badge auto-awarded      |
-| absenceNotify.ts        | On mark (sync)      | Absence marked → parent instant alert   |
-| lowGradeAlert.ts        | On grade save (sync)| Below threshold → parent alert          |
-| monthlyProgress.ts      | 1st of month        | PDF progress → parent email             |
+Cron schedules are in PKT (`schedulePkt` in jobs/schedule.ts). Scheduled
+jobs are listed in jobs/registry.ts.
+
+| File                        | Schedule (PKT)        | What it does                                   |
+|-----------------------------|-----------------------|------------------------------------------------|
+| weeklyBackup.ts             | Sun 00:00             | All tables → gzipped JSON → private Cloudinary |
+| monthlyReport.ts            | 1st 08:00             | Platform health report → super admin email     |
+| storageWarning.ts           | Daily 09:00           | Alert if Cloudinary > 80%                      |
+| systemHealthCheck.ts        | Every 6 hours         | DB / service checks → super admin              |
+| schoolHealthScore.ts        | Sun 09:00             | Per-school health score                        |
+| weeklyPlatformSummary.ts    | Mon 08:00             | Platform summary → super admin                 |
+| inactiveSchoolAlert.ts      | 15th 09:00            | Inactive schools → super admin                 |
+| inactiveTeacherAlert.ts     | Sun 10:00             | Inactive teachers → school admin               |
+| attendanceReminder.ts       | Daily 15:00           | Attendance not marked → class teacher          |
+| dueDateLock.ts              | Hourly                | Close submissions after due date               |
+| dueDateReminder.ts          | Hourly                | 24hr + 2hr reminders → student email           |
+| ungradedReminder.ts         | Daily 10:00           | Ungraded 3+ days → teacher                     |
+| performanceSnapshot.ts      | Fri 17:00             | Class averages → teacher email                 |
+| weeklyDigest.ts             | Mon 08:00             | Progress summary → student email               |
+| reportSubmissionReminder.ts | 25th 09:00            | Monthly report due → teachers                  |
+| coordinatorWeeklyAlert.ts   | Sun 10:00             | Wing summary → coordinator                     |
+| wingPerformanceEmail.ts     | 1st 09:00             | Monthly wing performance → coordinators        |
+| suspiciousLogin.ts          | On event              | Repeated failed logins → super admin email     |
+| absenceStreak.ts            | On attendance mark    | 3-day absence → alert teacher                  |
+| badgeAward.ts               | On event              | Milestone hit → badge auto-awarded             |
+| welcomeEmail.ts             | On account create     | Welcome + 7-day setup code                     |
 
 ---
 
 ## Key Conventions
 
-- Dates: stored UTC, displayed PKT (UTC+5) on frontend
+- Dates: stored UTC, displayed PKT (UTC+5). Helpers: api `utils/time.ts`,
+  web `lib/dates.ts` (never use the browser's local time for "today")
+- Money: Decimal(12,2) in the DB, all arithmetic in paisa via
+  `utils/money.ts`; Decimals are sent to the web as numbers
+- Emails: every value put into HTML goes through `escapeHtml` /
+  the `emailTemplate.ts` helpers
+- Branding: cached per school in localStorage (`school_branding:<schoolId>`);
+  the login page always shows the default look
 - Files: uploaded to Cloudinary, only URL stored in DB
 - Deletes: always soft (isActive = false), never hard delete
 - Pagination: all list endpoints support ?page=1&limit=20
@@ -393,47 +308,28 @@ router.post('/activities', requireRole('teacher'), createActivity);
 
 ## Environment Variables
 
+See `.env.example` for the full list with notes.
+
 ```bash
-# Database
-DATABASE_URL=postgresql://...supabase.co/postgres
-
-# JWT
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
-JWT_ACCESS_EXPIRES=15m
-JWT_REFRESH_EXPIRES=7d
-
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-
-# Resend (email)
-RESEND_API_KEY=
-EMAIL_FROM=noreply@yourdomain.com
-
-# App
-NODE_ENV=development
-PORT=4000
-FRONTEND_URL=http://localhost:3000
-
-# Seeded super admin credentials
-SUPER_ADMIN_EMAIL=
-SUPER_ADMIN_PASSWORD=
+DATABASE_URL=                 # Supabase pooler (6543); CLI / db push uses 5432
+JWT_ACCESS_SECRET=  JWT_REFRESH_SECRET=  JWT_ACCESS_EXPIRES=15m  JWT_REFRESH_EXPIRES=7d
+CLOUDINARY_CLOUD_NAME=  CLOUDINARY_API_KEY=  CLOUDINARY_API_SECRET=
+RESEND_API_KEY=  EMAIL_FROM=
+NODE_ENV=  PORT=4000  FRONTEND_URL=http://localhost:3000
+TRUST_PROXY=  COOKIE_SAMESITE=          # production only, optional
+SUPER_ADMIN_EMAIL=  SUPER_ADMIN_PASSWORD=
+NEXT_PUBLIC_API_URL=                    # web app → API base URL
 ```
 
 ---
 
 ## Current Status
 
-- [x] Decisions finalized: free tier stack, security plan, role order
-- [x] Phases document updated
-- [ ] GitHub repo initialized
-- [ ] Prisma schema written
-- [ ] Auth endpoints built
-- [ ] Super Admin dashboard built
-
-Next immediate task: Initialize project, write Prisma schema, build auth.
+- [x] All portals built (super admin, school admin, coordinator, teacher,
+      finance, student)
+- [x] Full audit done; fixes running in phases (phases.txt)
+- [x] Fix Phases 1–5 merged to main
+- [ ] Fix Phase 6 — frontend bugs & cleanup (in progress)
 
 ---
 

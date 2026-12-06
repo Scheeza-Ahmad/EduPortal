@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/useTranslation';
+import { useFeatures } from '@/lib/FeaturesContext';
 import type { TranslationKey } from '@/lib/translations';
 import { ErrorState } from '@/components/shared/ErrorState';
 
@@ -80,6 +81,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 export default function AdminDashboardPage() {
   const { t } = useTranslation();
+  const { hasFeature } = useFeatures();
   const { data, error, isLoading, mutate } = useSWR<DashboardData>('/api/admin/dashboard', fetcher, {
     refreshInterval: 60000, // keep pending-leave/at-risk counts reasonably fresh without polling hard
   });
@@ -126,12 +128,14 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="flex items-center justify-between pt-6">
-            <span className="text-sm text-muted-foreground">At-Risk Students</span>
-            <Badge variant={data.atRiskCount > 0 ? 'destructive' : 'outline'}>{data.atRiskCount}</Badge>
-          </CardContent>
-        </Card>
+        {hasFeature('featureAiInsights') && (
+          <Card>
+            <CardContent className="flex items-center justify-between pt-6">
+              <span className="text-sm text-muted-foreground">At-Risk Students</span>
+              <Badge variant={data.atRiskCount > 0 ? 'destructive' : 'outline'}>{data.atRiskCount}</Badge>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardContent className="flex items-center justify-between pt-6">
             <span className="text-sm text-muted-foreground">Pending Leave Requests</span>
@@ -230,7 +234,10 @@ export default function AdminDashboardPage() {
 
       <SubjectTeacherDemandSection />
 
-      <CoordinatorReportsSection />
+      {/* The wing-reports endpoint answers 403 when coordinators are off;
+          don't call it (and show an error card) for a feature the school
+          doesn't use. */}
+      {hasFeature('featureCoordinator') && <CoordinatorReportsSection />}
     </div>
   );
 }

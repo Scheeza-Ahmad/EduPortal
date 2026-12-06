@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 6 — Frontend bugs & cleanup
-      (Fix Phases 1–5 DONE + merged to main, 2026-12-07)
+  >>> ACTIVE: FIX PHASE 7 — Design foundation
+      (Fix Phases 1–6 DONE, 2026-12-07)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -485,24 +485,34 @@ Status: DONE (2026-12-07) — tested, merged to main.
 
 ----------------------------------------------------------------
 FIX PHASE 6 — FRONTEND BUGS & CLEANUP
-Status: PENDING
+Status: DONE (2026-12-07) — tested, branch fix/phase-6-frontend
 ----------------------------------------------------------------
 
-  [ ] M9  Admin dashboard / layout call wing-reports and at-risk
+  [x] M9  Admin dashboard / layout call wing-reports and at-risk
           only when those features are enabled.
-  [ ] L6  Branding cache keyed per school; super-admin preview no
+  [x] L6  Branding cache keyed per school; super-admin preview no
           longer overwrites the shared login branding.
-  [ ] L1  CLAUDE.md updated to the real roles, routes, jobs, schema.
+          (school_branding:<schoolId>; old shared key deleted; a
+          school with no branding gets the default look; preview
+          opens /login?brandingPreview=1 from its own key)
+  [x] L1  CLAUDE.md updated to the real roles, routes, jobs, schema.
           Parent leftovers removed (/api/admin/parents routes,
-          createParent, linkParentChildren) — keep DB enum value
-          unless a migration is planned.
-  [ ] L5  Commit the jobs/registry.ts expected-jobs update.
-  [ ]     Fix the 2 ESLint warnings (unused _password).
+          createParent, getParents, linkParentChildren) — DB enum
+          value and ParentProfile model kept.
+  [x] L5  jobs/registry.ts expected-jobs update — already committed
+          in Fix Phase 2 (verified, 17 scheduled jobs register).
+  [x]     ESLint warnings fixed (no-unused-vars ignores `_name` and
+          rest siblings).
 
-  Test:
-    - Coordinator feature off → admin dashboard shows no error.
-    - Two schools' branding don't leak into each other on one PC.
-    - typecheck + lint (0 warnings) + build pass.
+  Tested (temporary Postgres + built web app + Edge, 18/18 pass):
+    - Coordinator + AI insights off → no wing-reports / at-risk
+      calls, no failed request, no error toast on admin dashboard.
+    - Red school then plain school on one browser: plain school
+      stays default (also after reload); red record untouched.
+    - Super admin "View Portal" paints only the preview tab, no
+      school record changes; plain /login stays default.
+    - /api/admin/parents → 404.
+    - typecheck (api + web) + lint (0 warnings) + build pass.
 
 ----------------------------------------------------------------
 FIX PHASE 7 — DESIGN FOUNDATION ("school register" direction)
@@ -672,7 +682,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 6 next)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 7 next)
 
 ================================================================
 END OF FILE

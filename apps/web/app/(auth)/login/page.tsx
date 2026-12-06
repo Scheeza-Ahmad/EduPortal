@@ -196,7 +196,11 @@ export default function LoginPage() {
         setBranding(defaultBranding);
         setFeatures(defaultFeatures);
       } else {
-        if (loginBranding) {
+        // A school with no branding gets the default look, never the last
+        // school's colors left over on this browser.
+        if (!loginBranding) {
+          setBranding(defaultBranding);
+        } else {
           setBranding({
             portalName: loginBranding.portalName || defaultBranding.portalName,
             logoUrl: loginBranding.logoUrl,
@@ -208,9 +212,7 @@ export default function LoginPage() {
             loginMessage: loginBranding.loginMessage,
           });
         }
-        if (loginFeatures) {
-          setFeatures({ ...defaultFeatures, ...loginFeatures });
-        }
+        setFeatures(loginFeatures ? { ...defaultFeatures, ...loginFeatures } : defaultFeatures);
       }
 
       // A generated/temporary password has to be replaced before the

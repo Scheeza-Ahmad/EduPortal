@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { openBrandingPreview } from '@/lib/BrandingContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -666,28 +667,18 @@ export default function SchoolsPage() {
               initial={brandingInitial}
               onSave={handleSaveBranding}
               onPreviewPortal={(draft) => {
-                // A lightweight but functionally real preview: stash the
-                // in-progress draft where the login page already knows to
-                // look (the same key BrandingProvider persists to), then
-                // open it in a new tab so nothing here is disturbed.
-                try {
-                  localStorage.setItem(
-                    'school_branding',
-                    JSON.stringify({
-                      portalName: draft.portalName || brandingSchool?.name || 'EduPortal',
-                      logoUrl: draft.logoUrl || null,
-                      primaryColor: draft.primaryColor,
-                      sidebarColor: draft.sidebarColor || null,
-                      accentColor: draft.accentColor,
-                      fontFamily: draft.fontFamily,
-                      loginBgColor: draft.loginBgColor,
-                      loginMessage: draft.loginMessage || null,
-                    })
-                  );
-                } catch {
-                  // ignore — preview just won't be pre-populated
-                }
-                window.open('/login', '_blank', 'noopener,noreferrer');
+                // Shows the unsaved draft in a new login tab without touching
+                // any school's saved branding.
+                openBrandingPreview({
+                  portalName: draft.portalName || brandingSchool?.name || 'EduPortal',
+                  logoUrl: draft.logoUrl || null,
+                  primaryColor: draft.primaryColor,
+                  sidebarColor: draft.sidebarColor || null,
+                  accentColor: draft.accentColor,
+                  fontFamily: draft.fontFamily,
+                  loginBgColor: draft.loginBgColor,
+                  loginMessage: draft.loginMessage || null,
+                });
               }}
             />
           )}

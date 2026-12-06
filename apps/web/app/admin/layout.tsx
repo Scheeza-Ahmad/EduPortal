@@ -63,13 +63,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     setMobileNavOpen(false);
   }, [pathname]);
 
+  // At-risk list is part of AI insights; skip the call when that's off
+  // (the endpoint answers 403 then).
+  const aiInsightsOn = hasFeature('featureAiInsights');
   useEffect(() => {
     if (checkingSession) return;
+    if (!aiInsightsOn) {
+      setHighRiskCount(0);
+      return;
+    }
     api
       .get<{ success: boolean; data: { riskLevel: string }[] }>('/api/admin/at-risk-students')
       .then((res) => setHighRiskCount(res.data.data.filter((s) => s.riskLevel === 'high').length))
       .catch(() => {});
-  }, [checkingSession]);
+  }, [checkingSession, aiInsightsOn]);
 
   async function handleLogout() {
     try {
