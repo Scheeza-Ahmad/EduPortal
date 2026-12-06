@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 5 — Backup, uploads & email safety
-      (Fix Phases 1–4 DONE + merged to main, 2026-12-07)
+  >>> ACTIVE: FIX PHASE 6 — Frontend bugs & cleanup
+      (Fix Phases 1–5 DONE + merged to main, 2026-12-07)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -455,11 +455,13 @@ Status: DONE (2026-12-07) — tested, merged to main.
 
 ----------------------------------------------------------------
 FIX PHASE 5 — BACKUP, UPLOADS & EMAIL SAFETY
-Status: CODE DONE + TESTED (2026-12-07) — branch fix/phase-5-safety.
+Status: DONE (2026-12-07) — tested, merged to main.
         Tests: backup -> restore round trip on a scratch database
         (every table identical by row checksum), 14 backup/email checks
         with Cloudinary mocked, 12 upload checks, 3 escaping checks.
         No schema change. Restore steps: README "Backup & restore".
+        Live check: one real backup of Supabase -> Cloudinary (29 KB,
+        515 rows, 35 tables); signed download link returned the same file.
         Test note: Prisma loads apps/api/.env by itself, so test servers
         must blank CLOUDINARY_* and RESEND_API_KEY explicitly.
 ----------------------------------------------------------------
@@ -670,7 +672,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 5 next)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 6 next)
 
 ================================================================
 END OF FILE
