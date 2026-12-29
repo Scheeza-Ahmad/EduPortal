@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { AttachmentLink } from '@/components/attachment-link';
 import { FileUploadField } from '@/components/file-upload-field';
 
 type Status = 'pending' | 'submitted' | 'late';
@@ -41,6 +42,7 @@ interface Activity {
   description: string | null;
   dueDate: string;
   totalMarks: number;
+  fileUrl: string | null;
   isLocked: boolean;
   subject: { id: string; name: string };
   status: Status;
@@ -213,7 +215,10 @@ export default function StudentActivitiesPage() {
                 ) : (
                   activities.map((activity) => (
                     <TableRow key={activity.id}>
-                      <TableCell className="font-medium">{activity.title}</TableCell>
+                      <TableCell className="font-medium">
+                        {activity.title}
+                        <AttachmentLink url={activity.fileUrl} className="mt-1 flex text-xs font-normal" />
+                      </TableCell>
                       <TableCell className="text-muted-foreground">
                         {activity.subject.name}
                       </TableCell>
@@ -271,9 +276,10 @@ export default function StudentActivitiesPage() {
             {submittingActivity?.description && (
               <p className="text-sm text-muted-foreground">{submittingActivity.description}</p>
             )}
+            <AttachmentLink url={submittingActivity?.fileUrl} label="Open the teacher's file" />
 
             <div className="space-y-2">
-              <Label htmlFor="submit-file">Attachment (optional)</Label>
+              <Label htmlFor="submit-file">Your file (optional)</Label>
               <FileUploadField id="submit-file" value={fileUrl} onChange={setFileUrl} label="Attachment" />
             </div>
 

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -144,6 +145,17 @@ async function issueRefreshToken(userId: string, res: Response): Promise<void> {
   res.cookie(REFRESH_COOKIE_NAME, rawToken, refreshCookieOptions());
 }
 
+/** Signs the user out everywhere. rotatedAt is cleared too, so a token that
+ * was swapped seconds ago can't use the two-tabs grace to come back in. */
+async function endAllSessions(db: Prisma.TransactionClient, userId: string): Promise<void> {
+  await db.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  await db.refreshToken.updateMany({ where: { userId, rotatedAt: { not: null } }, data: { rotatedAt: null } });
+}
+
+function rotatedJustNow(token: { rotatedAt: Date | null } | null): boolean {
+  return Boolean(token?.rotatedAt && Date.now() - token.rotatedAt.getTime() <= REFRESH_REUSE_GRACE_MS);
+}
+
 // ---------------------------------------------------------------
 // POST /api/auth/login
 // ---------------------------------------------------------------
@@ -285,13 +297,10 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   const tokenHash = hashToken(rawToken);
   const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
 
-  if (stored?.rotatedAt && Date.now() - stored.rotatedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+  if (stored?.rotatedAt && !rotatedJustNow(stored)) {
     // This token was already exchanged for a new one, yet someone is using
     // it again: it was copied. End every session of this user.
-    await prisma.refreshToken.updateMany({
-      where: { userId: stored.userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await endAllSessions(prisma, stored.userId);
     await prisma.auditLog.create({
       data: { userId: stored.userId, action: 'REFRESH_TOKEN_REUSE', targetTable: 'RefreshToken', targetId: stored.id, ip: req.ip },
     });
@@ -300,7 +309,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+  if (!stored || (stored.revokedAt && !rotatedJustNow(stored)) || stored.expiresAt < new Date()) {
     send(res, 401, undefined, 'Refresh token no longer valid');
     return;
   }
@@ -318,7 +327,9 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     where: { id: stored.id, revokedAt: null },
     data: { revokedAt: now, rotatedAt: now },
   });
-  if (count === 0) {
+  // Another tab swapped the same cookie a moment ago: that is normal, so
+  // this one gets its own session instead of being sent to the login page.
+  if (count === 0 && !rotatedJustNow(await prisma.refreshToken.findUnique({ where: { id: stored.id } }))) {
     send(res, 401, undefined, 'Refresh token no longer valid');
     return;
   }
@@ -436,10 +447,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
       data: { password: hashedPassword, mustChangePassword: false },
     });
     // Whoever knew the old password is signed out everywhere.
-    await tx.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await endAllSessions(tx, user.id);
     return true;
   });
   if (!claimed) {
@@ -500,10 +508,7 @@ export async function changePassword(req: AuthRequest, res: Response): Promise<v
     });
     // Sign out every other session that knew the old password; this one
     // gets a fresh refresh token below.
-    await tx.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await endAllSessions(tx, user.id);
     return u;
   });
 

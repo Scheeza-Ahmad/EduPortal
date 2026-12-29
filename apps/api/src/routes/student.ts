@@ -14,11 +14,9 @@ import {
   getMyFees,
   getMyLeaveRequests,
   getMySubjects,
-  getNotifications,
   getStudentTimetable,
   getSubjectActivities,
   getSubmissions,
-  markNotificationRead,
   submitActivity,
 } from '../controllers/student.controller';
 
@@ -41,9 +39,6 @@ router.get('/grade-card', requireFeature('featureReportCards'), getGradeCard);
 router.get('/attendance', requireFeature('featureAttendance'), getAttendance);
 
 router.get('/timetable', requireFeature('featureTimetable'), getStudentTimetable);
-
-router.get('/notifications', getNotifications);
-router.patch('/notifications/:id/read', markNotificationRead);
 
 router.get('/badges', requireFeature('featureBadges'), getBadges);
 

@@ -10,7 +10,6 @@ import 'express-async-errors';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth';
 import superRoutes from './routes/super';
 import adminRoutes from './routes/admin';
@@ -19,6 +18,8 @@ import studentRoutes from './routes/student';
 import financeRoutes from './routes/finance';
 import coordinatorRoutes from './routes/coordinator';
 import uploadRoutes from './routes/upload';
+import notificationRoutes from './routes/notifications';
+import { globalLimiter } from './middleware/rateLimits';
 import { errorHandler } from './middleware/errorHandler';
 import { startJobs } from './jobs';
 import { decimalJsonReplacer } from './utils/money';
@@ -47,21 +48,6 @@ app.use(express.json());
 // Money columns are DECIMAL; send them to the web app as numbers.
 app.set('json replacer', decimalJsonReplacer);
 
-// This gates every request (dashboards poll several endpoints per page,
-// portals refresh on tab focus, etc.) — 100/15min was tight enough that an
-// ordinary admin session could exhaust it and then get a 429 on something as
-// harmless as clicking Logout. The real per-account brute-force protection
-// lives on /api/auth/login specifically (see routes/auth.ts's loginLimiter,
-// 5 attempts/15min — unchanged, and not something this limit should affect).
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // 500 requests per IP per window
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, error: 'Too many requests. Please wait a moment.' },
-});
-app.use(globalLimiter);
-
 app.get('/health', (req, res) => {
   res.status(200).json({ success: true, data: { status: 'ok' } });
 });
@@ -72,6 +58,9 @@ app.get('/ping', (req, res) => {
   res.status(200).send('pong');
 });
 
+// Counted per signed-in user, not per IP: a whole school shares one IP.
+app.use(globalLimiter);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/super', superRoutes);
 app.use('/api/admin', adminRoutes);
@@ -79,6 +68,7 @@ app.use('/api/teacher', teacherRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/coordinator', coordinatorRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/upload', uploadRoutes);
 
 app.use(errorHandler);

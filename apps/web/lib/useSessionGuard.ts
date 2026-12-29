@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api } from './api';
-import { AuthUser, useAuthStore } from './store';
+import { refreshSession } from './api';
+import { useAuthStore } from './store';
 
 export const CHANGE_PASSWORD_PATH = '/change-password';
 
@@ -33,26 +33,19 @@ export function useSessionGuard(): boolean {
 
     let cancelled = false;
 
-    api
-      .post<{ success: boolean; data: { accessToken: string; user: AuthUser } }>('/api/auth/refresh')
-      .then((res) => {
-        if (cancelled) return;
-        const token = res.data?.data?.accessToken;
-        const restoredUser = res.data?.data?.user;
-        if (!token || !restoredUser) {
-          router.replace('/login');
-          return;
-        }
-        setAuth(token, restoredUser);
-        if (restoredUser.mustChangePassword) {
-          router.replace(CHANGE_PASSWORD_PATH);
-          return;
-        }
-        setChecking(false);
-      })
-      .catch(() => {
-        if (!cancelled) router.replace('/login');
-      });
+    refreshSession().then((session) => {
+      if (cancelled) return;
+      if (!session) {
+        router.replace('/login');
+        return;
+      }
+      setAuth(session.accessToken, session.user);
+      if (session.user.mustChangePassword) {
+        router.replace(CHANGE_PASSWORD_PATH);
+        return;
+      }
+      setChecking(false);
+    });
 
     return () => {
       cancelled = true;

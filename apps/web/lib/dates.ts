@@ -29,3 +29,36 @@ export function toDateTimeLocal(iso: string): string {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }
+
+const dayFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SCHOOL_TIMEZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** "3 Jan 2027" in Pakistan time. */
+export function formatDay(iso: string): string {
+  return dayFormatter.format(new Date(iso));
+}
+
+/** One day, or "3 Jan 2027 – 5 Jan 2027". */
+export function formatDayRange(from: string, to: string): string {
+  const [a, b] = [formatDay(from), formatDay(to)];
+  return a === b ? a : `${a} – ${b}`;
+}
+
+const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SCHOOL_TIMEZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** "3 Jan 2027, 5:30 pm" in Pakistan time. */
+export function formatDateTime(iso: string): string {
+  return dateTimeFormatter.format(new Date(iso));
+}

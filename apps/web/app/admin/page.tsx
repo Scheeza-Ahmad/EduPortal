@@ -4,7 +4,7 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import { AxiosError } from 'axios';
 import { api, fetcher } from '@/lib/api';
-import { dynamicChart } from '@/lib/dynamicChart';
+import { Recharts } from '@/components/recharts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,15 +17,6 @@ import { ErrorState } from '@/components/shared/ErrorState';
 
 // Fix 7 — recharts is a heavy dependency; loading it only on the client,
 // only for this dashboard, keeps it out of the initial bundle everywhere else.
-const ResponsiveContainer = dynamicChart(() => import('recharts').then((m) => m.ResponsiveContainer));
-const LineChart = dynamicChart(() => import('recharts').then((m) => m.LineChart));
-const BarChart = dynamicChart(() => import('recharts').then((m) => m.BarChart));
-const Line = dynamicChart(() => import('recharts').then((m) => m.Line));
-const Bar = dynamicChart(() => import('recharts').then((m) => m.Bar));
-const CartesianGrid = dynamicChart(() => import('recharts').then((m) => m.CartesianGrid));
-const XAxis = dynamicChart(() => import('recharts').then((m) => m.XAxis));
-const YAxis = dynamicChart(() => import('recharts').then((m) => m.YAxis));
-const Tooltip = dynamicChart(() => import('recharts').then((m) => m.Tooltip));
 
 // Fix 4 — everything below comes from ONE call to /api/admin/dashboard
 // instead of separate stats / stats-trend / subjects-demand requests.
@@ -153,15 +144,27 @@ export default function AdminDashboardPage() {
             {data.chartData.attendanceTrend.length === 0 ? (
               <p className="text-sm text-muted-foreground">No attendance data yet.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.chartData.attendanceTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                  <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
-                  <Tooltip formatter={(v: number) => `${v}%`} />
-                  <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#0b0b0b" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
+              <Recharts>
+                {({
+                  ResponsiveContainer,
+                  CartesianGrid,
+                  Line,
+                  LineChart,
+                  Tooltip,
+                  XAxis,
+                  YAxis,
+                }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.chartData.attendanceTrend}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                      <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
+                      <Tooltip formatter={(v: number) => `${v}%`} />
+                      <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#0b0b0b" strokeWidth={2} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             )}
           </CardContent>
         </Card>
@@ -174,15 +177,19 @@ export default function AdminDashboardPage() {
             {data.chartData.byClass.length === 0 ? (
               <p className="text-sm text-muted-foreground">No classes yet.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.chartData.byClass}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                  <XAxis dataKey="classLabel" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="studentCount" name="Students" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Recharts>
+                {({ ResponsiveContainer, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.chartData.byClass}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                      <XAxis dataKey="classLabel" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+                      <Tooltip />
+                      <Bar dataKey="studentCount" name="Students" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             )}
           </CardContent>
         </Card>

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
+import { AttachmentLink } from '@/components/attachment-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -232,14 +233,7 @@ export default function ActivitySubmissionsPage() {
                       </TableCell>
                       <TableCell>
                         {submission.fileUrl ? (
-                          <a
-                            href={submission.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-primary hover:underline"
-                          >
-                            View file
-                          </a>
+                          <AttachmentLink url={submission.fileUrl} label="View file" />
                         ) : submission.textContent ? (
                           <span className="line-clamp-1 max-w-[200px] text-muted-foreground">
                             {submission.textContent}

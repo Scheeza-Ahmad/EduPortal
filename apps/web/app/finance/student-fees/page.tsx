@@ -85,14 +85,18 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return axiosErr.response?.data?.error ?? fallback;
 }
 
+/** What the server asks for on the chosen payment date. */
+interface PaymentQuote {
+  netPayable: number;
+  lateFine: number;
+  totalDue: number;
+  paidAmount: number;
+  remaining: number;
+}
+
 function classLabel(fee: StudentFee): string {
   const p = fee.student.studentProfile;
   return p ? `Class ${p.class.number} - ${p.class.section}` : `Class ${fee.feeStructure.classNumber}`;
-}
-
-/** What's still owed on a fee, rounded to the paisa. */
-function balanceOf(fee: { totalDue: number; paidAmount: number }): number {
-  return Math.round((fee.totalDue - fee.paidAmount) * 100) / 100;
 }
 
 function newIdempotencyKey(): string {
@@ -117,7 +121,9 @@ export default function StudentFeesPage() {
   const [discountSubmitting, setDiscountSubmitting] = useState(false);
 
   const [paymentTarget, setPaymentTarget] = useState<StudentFee | null>(null);
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentDate: '', notes: '', key: '' });
+  const [paymentForm, setPaymentForm] = useState({ paymentDate: '', notes: '', key: '' });
+  const [quote, setQuote] = useState<PaymentQuote | null>(null);
+  const [quoteVersion, setQuoteVersion] = useState(0);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
 
@@ -214,30 +220,43 @@ export default function StudentFeesPage() {
 
   function openPaymentDialog(fee: StudentFee) {
     setPaymentTarget(fee);
-    // Only full settlement is accepted — pre-fill the exact balance and the
-    // amount field stays read-only (see the dialog below).
-    const remaining = balanceOf(fee);
     // One key per opened dialog: if "Record Payment" is sent twice (double
     // click, flaky network), the server records it only once.
-    setPaymentForm({ amount: String(remaining), paymentDate: '', notes: '', key: newIdempotencyKey() });
+    setPaymentForm({ paymentDate: '', notes: '', key: newIdempotencyKey() });
     setPaymentError(null);
   }
+
+  // The amount comes from the server: the late fine depends on the payment
+  // date, so it is asked for again whenever that date changes.
+  const paymentTargetId = paymentTarget?.id;
+  const { paymentDate } = paymentForm;
+  useEffect(() => {
+    if (!paymentTargetId) return;
+    let cancelled = false;
+    setQuote(null);
+    api
+      .get<{ success: boolean; data: PaymentQuote }>(`/api/finance/payments/${paymentTargetId}/quote`, {
+        params: { paymentDate: paymentDate || undefined },
+      })
+      .then((res) => {
+        if (!cancelled) setQuote(res.data.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setPaymentError(getErrorMessage(err, "Couldn't work out the amount. Close this and try again."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [paymentTargetId, paymentDate, quoteVersion]);
 
   const todayKey = pktTodayKey();
   const isBackdated = Boolean(paymentForm.paymentDate) && paymentForm.paymentDate < todayKey;
 
   async function handleRecordPayment(e: FormEvent) {
     e.preventDefault();
-    if (!paymentTarget) return;
+    if (!paymentTarget || !quote) return;
     setPaymentError(null);
 
-    // Mirrors the backend's full-payment-only check for instant feedback —
-    // the server still re-validates against the freshest totalDue/paidAmount.
-    const remaining = balanceOf(paymentTarget);
-    if (Math.round(Number(paymentForm.amount) * 100) !== Math.round(remaining * 100)) {
-      setPaymentError(`Full payment required. Amount must be exactly PKR ${remaining.toLocaleString()}`);
-      return;
-    }
     if (isBackdated && !paymentForm.notes.trim()) {
       setPaymentError('Add a note explaining why this payment is backdated.');
       return;
@@ -248,7 +267,7 @@ export default function StudentFeesPage() {
       const paymentRes = await api.post<{ success: boolean; data: { payment: { id: string } } }>(
         `/api/finance/payments/${paymentTarget.id}`,
         {
-          amount: Number(paymentForm.amount),
+          amount: quote.remaining,
           paymentDate: paymentForm.paymentDate || undefined,
           notes: paymentForm.notes.trim() || undefined,
         },
@@ -266,6 +285,7 @@ export default function StudentFeesPage() {
       await loadFees();
     } catch (err) {
       setPaymentError(getErrorMessage(err, 'Failed to record payment.'));
+      setQuoteVersion((v) => v + 1); // the amount may have changed meanwhile
     } finally {
       setPaymentSubmitting(false);
     }
@@ -343,7 +363,14 @@ export default function StudentFeesPage() {
                   </TableCell>
                   <TableCell>{classLabel(fee)}</TableCell>
                   <TableCell>{fee.feeStructure.monthYear}</TableCell>
-                  <TableCell>PKR {fee.totalDue.toLocaleString()}</TableCell>
+                  <TableCell>
+                    PKR {fee.totalDue.toLocaleString()}
+                    {fee.lateFine > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        incl. late fine PKR {fee.lateFine.toLocaleString()}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>PKR {fee.paidAmount.toLocaleString()}</TableCell>
                   <TableCell>
                     <Badge variant={STATUS_VARIANT[fee.status]}>{fee.status}</Badge>
@@ -421,37 +448,54 @@ export default function StudentFeesPage() {
           <DialogHeader>
             <DialogTitle>Record Payment — {paymentTarget?.student.name}</DialogTitle>
           </DialogHeader>
-          {paymentTarget && (
-            <p className="text-sm text-muted-foreground">
-              Balance remaining: PKR {balanceOf(paymentTarget).toLocaleString()}
-            </p>
-          )}
           <form onSubmit={handleRecordPayment} className="space-y-4">
+            <dl className="space-y-1 rounded-md border p-3 text-sm" aria-live="polite">
+              {quote ? (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Fee</dt>
+                    <dd>PKR {quote.netPayable.toLocaleString()}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Late fine</dt>
+                    <dd>PKR {quote.lateFine.toLocaleString()}</dd>
+                  </div>
+                  {quote.paidAmount > 0 && (
+                    <div className="flex justify-between">
+                      <dt className="text-muted-foreground">Already paid</dt>
+                      <dd>PKR {quote.paidAmount.toLocaleString()}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t pt-1 font-medium">
+                    <dt>Amount to collect (full payment)</dt>
+                    <dd>PKR {quote.remaining.toLocaleString()}</dd>
+                  </div>
+                </>
+              ) : (
+                <div className="text-muted-foreground">
+                  <dt className="sr-only">Amount to collect</dt>
+                  <dd>{paymentError ? 'Amount not available' : 'Working out the amount...'}</dd>
+                </div>
+              )}
+            </dl>
             <div className="space-y-2">
-              <Label>
-                Full payment required — PKR {Number(paymentForm.amount || 0).toLocaleString()}
-              </Label>
+              <Label htmlFor="payment-date">Payment Date</Label>
               <Input
-                type="number"
-                required
-                readOnly
-                value={paymentForm.amount}
-                className="bg-gray-50 cursor-not-allowed"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Payment Date</Label>
-              <Input
+                id="payment-date"
                 type="date"
                 max={todayKey}
                 value={paymentForm.paymentDate}
-                onChange={(e) => setPaymentForm((f) => ({ ...f, paymentDate: e.target.value }))}
+                onChange={(e) => {
+                  setPaymentError(null);
+                  setPaymentForm((f) => ({ ...f, paymentDate: e.target.value }));
+                }}
               />
               <p className="text-xs text-muted-foreground">Leave empty for today. An earlier date needs a note.</p>
             </div>
             <div className="space-y-2">
-              <Label>{isBackdated ? 'Note (required for a backdated payment)' : 'Notes (optional)'}</Label>
+              <Label htmlFor="payment-notes">{isBackdated ? 'Note (required for a backdated payment)' : 'Notes (optional)'}</Label>
               <Input
+                id="payment-notes"
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm((f) => ({ ...f, notes: e.target.value }))}
               />
@@ -462,7 +506,7 @@ export default function StudentFeesPage() {
               </p>
             )}
             <DialogFooter>
-              <Button type="submit" disabled={paymentSubmitting}>
+              <Button type="submit" disabled={paymentSubmitting || !quote}>
                 {paymentSubmitting ? 'Recording...' : 'Record Payment'}
               </Button>
             </DialogFooter>

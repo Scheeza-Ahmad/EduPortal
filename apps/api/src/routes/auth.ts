@@ -9,6 +9,7 @@ import {
   resetPassword,
 } from '../controllers/auth.controller';
 import { verifyTokenAllowPasswordChange } from '../middleware/auth';
+import { userOrIpKey } from '../middleware/rateLimits';
 import { normalizeEmail } from '../utils/email';
 import { send } from '../utils/response';
 
@@ -57,10 +58,11 @@ const loginLimiter = rateLimit({
 });
 
 // Backstop against one IP spraying passwords across many accounts. High
-// enough that a full computer lab making the odd typo won't reach it.
+// enough that a whole school making the odd typo in the morning won't
+// reach it; one account is still locked after 5 wrong tries (above).
 const loginIpLimiter = rateLimit({
   windowMs: WINDOW_MS,
-  max: 30,
+  max: 100,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
@@ -92,6 +94,8 @@ const changePasswordLimiter = rateLimit({
   windowMs: WINDOW_MS,
   max: 10,
   skipSuccessfulRequests: true,
+  // Per user: on day one a whole class sets new passwords from one IP.
+  keyGenerator: userOrIpKey,
   standardHeaders: true,
   legacyHeaders: false,
   handler: lockoutHandler('password change attempts'),

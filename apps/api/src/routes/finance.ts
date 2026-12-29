@@ -15,6 +15,7 @@ import {
   getLateFeeRule,
   getOverdueStudents,
   getPaymentActivity,
+  getPaymentQuote,
   getReceipt,
   getRecentPayments,
   getSchoolInfo,
@@ -63,6 +64,7 @@ router.patch('/student-fees/:id/discount', applyDiscount);
 
 // Payments — /receipt/:paymentId is a GET, distinct from the POST below, so
 // there's no route-order ambiguity between them.
+router.get('/payments/:studentFeeId/quote', getPaymentQuote);
 router.post('/payments/:studentFeeId', recordPayment);
 router.get('/payments/receipt/:paymentId', getReceipt);
 

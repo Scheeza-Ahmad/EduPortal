@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, dateString, parseDateOnly, pktDayStart, pktMonthStart, pktToday } from '../utils/time';
+import { addDays, dateString, dayRangeLabel, parseDateOnly, pktDayStart, pktMonthStart, pktToday } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -10,6 +10,8 @@ import { checkFullMarks, checkPerfectWeek, checkTopOfClass } from '../jobs/badge
 import { applyLeaveAttendance } from '../utils/leaveAttendance';
 import { notifyAnnouncementAudience, notifyAnnouncementRecipients } from '../utils/announcementNotify';
 import { subtractMoney } from '../utils/money';
+import { getLateRule, withCurrentFee } from '../utils/fees';
+import { fileLink, fileLinkErrorOr } from '../utils/fileLink';
 
 // ---------------------------------------------------------------
 // Shared helpers
@@ -182,7 +184,7 @@ const createActivitySchema = z.object({
   description: z.string().optional(),
   dueDate: dateString,
   totalMarks: z.number().int().positive(),
-  fileUrl: z.string().optional(),
+  fileUrl: fileLink.optional(),
   isDraft: z.boolean().optional(),
 });
 
@@ -191,7 +193,7 @@ export async function createActivity(req: AuthRequest, res: Response): Promise<v
 
   const parsed = createActivitySchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Invalid activity data');
+    send(res, 400, undefined, fileLinkErrorOr(parsed.error, 'Invalid activity data'));
     return;
   }
   const { subjectId, type, title, description, dueDate, totalMarks, fileUrl, isDraft } =
@@ -236,7 +238,7 @@ const updateActivitySchema = z.object({
   description: z.string().optional(),
   dueDate: dateString.optional(),
   totalMarks: z.number().int().positive().optional(),
-  fileUrl: z.string().optional(),
+  fileUrl: fileLink.optional(),
   isDraft: z.boolean().optional(),
 });
 
@@ -252,7 +254,7 @@ export async function updateActivity(req: AuthRequest, res: Response): Promise<v
 
   const parsed = updateActivitySchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Invalid activity data');
+    send(res, 400, undefined, fileLinkErrorOr(parsed.error, 'Invalid activity data'));
     return;
   }
   const { title, description, dueDate, totalMarks, fileUrl, isDraft } = parsed.data;
@@ -877,9 +879,9 @@ export async function getFeeDefaulters(req: AuthRequest, res: Response): Promise
     return;
   }
 
-  const fees = await prisma.studentFee.findMany({
+  const rows = await prisma.studentFee.findMany({
     where: {
-      status: { in: ['unpaid', 'overdue'] },
+      status: { not: 'paid' },
       feeStructure: { monthYear },
       student: { studentProfile: { classId: { in: classIds } } },
     },
@@ -891,8 +893,9 @@ export async function getFeeDefaulters(req: AuthRequest, res: Response): Promise
         },
       },
     },
-    orderBy: { totalDue: 'desc' },
   });
+  const rule = await getLateRule(req.user!.schoolId);
+  const fees = rows.map((f) => withCurrentFee(f, rule)).sort((a, b) => b.totalDue - a.totalDue);
 
   send(res, 200, {
     monthYear,
@@ -927,7 +930,7 @@ export async function getClassFees(req: AuthRequest, res: Response): Promise<voi
     return;
   }
 
-  const fees = await prisma.studentFee.findMany({
+  const rows = await prisma.studentFee.findMany({
     where: { feeStructure: { monthYear }, student: { studentProfile: { classId: { in: classIds } } } },
     include: {
       student: {
@@ -940,8 +943,9 @@ export async function getClassFees(req: AuthRequest, res: Response): Promise<voi
       },
       feeStructure: { select: { dueDate: true } },
     },
-    orderBy: { totalDue: 'desc' },
   });
+  const rule = await getLateRule(req.user!.schoolId);
+  const fees = rows.map((f) => withCurrentFee(f, rule)).sort((a, b) => b.totalDue - a.totalDue);
 
   send(res, 200, {
     monthYear,
@@ -1230,7 +1234,7 @@ export async function reviewTeacherLeaveRequest(req: AuthRequest, res: Response)
     data: {
       userId: existing.requesterId,
       type: 'LEAVE_REQUEST_REVIEWED',
-      message: `Your leave request (${new Date(existing.startDate).toLocaleDateString()} - ${new Date(existing.endDate).toLocaleDateString()}) was ${action}.`,
+      message: `Your leave request (${dayRangeLabel(existing.startDate, existing.endDate)}) was ${action}.`,
     },
   });
 

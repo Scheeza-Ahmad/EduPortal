@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { useAuthStore } from './store';
+import { AuthUser, useAuthStore } from './store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -26,14 +26,23 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+export interface RestoredSession {
+  accessToken: string;
+  user: AuthUser;
+}
 
-function refreshAccessToken(): Promise<string | null> {
+let refreshPromise: Promise<RestoredSession | null> | null = null;
+
+/** Swaps the refresh cookie for a new access token. Everyone who needs one at
+ * the same moment shares a single request. Null = the user must sign in. */
+export function refreshSession(): Promise<RestoredSession | null> {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post(`${API_BASE_URL}/api/auth/refresh`, {}, { withCredentials: true, timeout: 10000 })
-      .then((res) => res.data?.data?.accessToken as string | undefined)
-      .then((token) => token ?? null)
+      .post(`${API_BASE_URL}/api/auth/refresh`, {}, { withCredentials: true, timeout: 30000 })
+      .then((res) => {
+        const session = res.data?.data as RestoredSession | undefined;
+        return session?.accessToken && session.user ? session : null;
+      })
       .catch(() => null)
       .finally(() => {
         refreshPromise = null;
@@ -101,7 +110,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
 
-      const newToken = await refreshAccessToken();
+      const newToken = (await refreshSession())?.accessToken;
 
       if (newToken) {
         useAuthStore.getState().setAccessToken(newToken);

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../utils/prisma';
 import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart } from '../utils/time';
 import { addMoney, money, percentOf, subtractMoney, toPaisa, fromPaisa } from '../utils/money';
+import { currentFee, daysLate, feeStatus, getLateRule, LateRule, withCurrentFee } from '../utils/fees';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -27,23 +28,6 @@ const MAX_MONEY = 100_000_000;
 
 function isUniqueConstraintError(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
-}
-
-/**
- * Base status is paid/partial/unpaid from the paid-vs-due comparison, then
- * overdue overrides whenever the due date has passed and the balance isn't
- * fully settled (a fully paid fee can never become overdue).
- */
-function computeFeeStatus(paidAmount: number, totalDue: number, dueDate: Date): FeeStatus {
-  let status: FeeStatus;
-  if (paidAmount >= totalDue) status = 'paid';
-  else if (paidAmount > 0) status = 'partial';
-  else status = 'unpaid';
-
-  if (Date.now() > dueDate.getTime() && paidAmount < totalDue) {
-    status = 'overdue';
-  }
-  return status;
 }
 
 // =================================================================
@@ -441,15 +425,20 @@ export async function getStudentFees(req: AuthRequest, res: Response): Promise<v
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
 
-  const { monthYear, status, classNumber } = req.query;
+  const { monthYear, classNumber } = req.query;
+  const status = z.nativeEnum(FeeStatus).optional().safeParse(req.query.status || undefined);
+  const classNo = z.coerce.number().int().optional().safeParse(classNumber || undefined);
+  if (!status.success || !classNo.success) {
+    send(res, 400, undefined, 'Invalid filter');
+    return;
+  }
 
-  const studentFees = await prisma.studentFee.findMany({
+  const rows = await prisma.studentFee.findMany({
     where: {
       schoolId,
-      ...(status ? { status: status as FeeStatus } : {}),
       feeStructure: {
         ...(monthYear ? { monthYear: String(monthYear) } : {}),
-        ...(classNumber ? { classNumber: Number(classNumber) } : {}),
+        ...(classNo.data !== undefined ? { classNumber: classNo.data } : {}),
       },
     },
     include: {
@@ -468,6 +457,13 @@ export async function getStudentFees(req: AuthRequest, res: Response): Promise<v
     },
     orderBy: { createdAt: 'desc' },
   });
+
+  // Filtered after the fees are brought up to date: "overdue" depends on
+  // today's date, so the stored status can't answer it.
+  const rule = await getLateRule(schoolId);
+  const studentFees = rows
+    .map((fee) => withCurrentFee(fee, rule))
+    .filter((fee) => !status.data || fee.status === status.data);
 
   send(res, 200, { studentFees });
 }
@@ -509,7 +505,7 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
   const discountAmount = percentOf(studentFee.baseFee, discountPercent);
   const netPayable = subtractMoney(studentFee.baseFee, discountAmount);
   const totalDue = addMoney(netPayable, studentFee.lateFine);
-  const status = computeFeeStatus(0, totalDue, studentFee.dueDate);
+  const status = feeStatus(0, totalDue, studentFee.dueDate);
 
   // Only while still unpaid: a payment recorded a moment ago wins.
   const { count } = await prisma.studentFee.updateMany({
@@ -527,7 +523,10 @@ export async function applyDiscount(req: AuthRequest, res: Response): Promise<vo
     send(res, 409, undefined, "A payment was just recorded for this fee, so its discount can't be changed.");
     return;
   }
-  const updated = await prisma.studentFee.findUniqueOrThrow({ where: { id: studentFee.id } });
+  const updated = withCurrentFee(
+    await prisma.studentFee.findUniqueOrThrow({ where: { id: studentFee.id } }),
+    await getLateRule(schoolId)
+  );
 
   await auditLog({
     userId: req.user!.userId,
@@ -552,6 +551,59 @@ const recordPaymentSchema = z.object({
 });
 
 class PaymentConflict extends Error {}
+
+/**
+ * Payment date: a calendar day (PKT) from the day the fee was issued up to
+ * today. Today means "now"; an earlier day is a backdated entry.
+ */
+function resolvePaymentDate(
+  input: string | undefined,
+  issuedAt: Date
+): { paymentDate: Date; backdated: boolean } | { error: string } {
+  const now = new Date();
+  if (!input) return { paymentDate: now, backdated: false };
+
+  const todayKey = pktDateKey(now);
+  const chosenKey = parseDateOnly(input)!.toISOString().slice(0, 10);
+  if (chosenKey > todayKey) return { error: "Payment date can't be in the future." };
+  if (chosenKey < pktDateKey(issuedAt)) return { error: "Payment date can't be before the fee was issued." };
+  if (chosenKey === todayKey) return { paymentDate: now, backdated: false };
+  return { paymentDate: new Date(`${chosenKey}T12:00:00+05:00`), backdated: true }; // midday PKT of that day
+}
+
+// GET /api/finance/payments/:studentFeeId/quote?paymentDate=2026-12-20
+// Exactly what recordPayment will ask for on that day (default: today).
+export async function getPaymentQuote(req: AuthRequest, res: Response): Promise<void> {
+  const schoolId = requireSchoolId(req, res);
+  if (!schoolId) return;
+
+  const dateInput = dateString.optional().safeParse(req.query.paymentDate || undefined);
+  if (!dateInput.success) {
+    send(res, 400, undefined, 'Invalid payment date');
+    return;
+  }
+
+  const studentFee = await prisma.studentFee.findFirst({ where: { id: req.params.studentFeeId, schoolId } });
+  if (!studentFee) {
+    send(res, 404, undefined, 'Student fee not found');
+    return;
+  }
+
+  const resolved = resolvePaymentDate(dateInput.data, studentFee.createdAt);
+  if ('error' in resolved) {
+    send(res, 400, undefined, resolved.error);
+    return;
+  }
+
+  const { lateFine, totalDue } = currentFee(studentFee, await getLateRule(schoolId), resolved.paymentDate);
+  send(res, 200, {
+    netPayable: money(studentFee.netPayable),
+    lateFine,
+    totalDue,
+    paidAmount: money(studentFee.paidAmount),
+    remaining: subtractMoney(totalDue, studentFee.paidAmount),
+  });
+}
 
 /**
  * Next receipt number for the year, e.g. RCP-2026-0042. The counter row is
@@ -619,51 +671,19 @@ export async function recordPayment(req: AuthRequest, res: Response): Promise<vo
     return;
   }
 
-  // Payment date: a calendar day (PKT) from the day the fee was issued up
-  // to today. Today means "now"; an earlier day is a backdated entry, which
-  // needs a note saying why and is flagged in the audit log.
-  const now = new Date();
-  const todayKey = pktDateKey(now);
-  let paymentDate = now;
-  let backdated = false;
-  if (parsed.data.paymentDate) {
-    const chosen = parseDateOnly(parsed.data.paymentDate)!;
-    const chosenKey = chosen.toISOString().slice(0, 10);
-    if (chosenKey > todayKey) {
-      send(res, 400, undefined, "Payment date can't be in the future.");
-      return;
-    }
-    if (chosenKey < pktDateKey(studentFee.createdAt)) {
-      send(res, 400, undefined, "Payment date can't be before the fee was issued.");
-      return;
-    }
-    if (chosenKey < todayKey) {
-      if (!notes) {
-        send(res, 400, undefined, 'Add a note explaining why this payment is backdated.');
-        return;
-      }
-      backdated = true;
-      paymentDate = new Date(`${chosenKey}T12:00:00+05:00`); // midday PKT of that day
-    }
+  const resolved = resolvePaymentDate(parsed.data.paymentDate, studentFee.createdAt);
+  if ('error' in resolved) {
+    send(res, 400, undefined, resolved.error);
+    return;
+  }
+  const { paymentDate, backdated } = resolved;
+  if (backdated && !notes) {
+    // A backdated entry needs a reason and is flagged in the audit log.
+    send(res, 400, undefined, 'Add a note explaining why this payment is backdated.');
+    return;
   }
 
-  const lateFeeRule = await prisma.lateFeeRule.findUnique({ where: { schoolId } });
-
-  let lateFine = 0;
-  if (lateFeeRule && lateFeeRule.isActive) {
-    const daysLate = Math.max(
-      0,
-      Math.floor((paymentDate.getTime() - studentFee.dueDate.getTime()) / (1000 * 60 * 60 * 24))
-    );
-    if (daysLate > lateFeeRule.gracePeriodDays) {
-      const periodsLate = Math.floor(
-        (daysLate - lateFeeRule.gracePeriodDays) / lateFeeRule.periodDays
-      );
-      lateFine = fromPaisa(periodsLate * toPaisa(lateFeeRule.finePerPeriod));
-    }
-  }
-
-  const totalDue = addMoney(studentFee.netPayable, lateFine);
+  const { lateFine, totalDue } = currentFee(studentFee, await getLateRule(schoolId), paymentDate);
 
   // Only full settlement is accepted — no partial payments. Validated
   // against the freshly recalculated totalDue (net payable + this payment's
@@ -675,7 +695,7 @@ export async function recordPayment(req: AuthRequest, res: Response): Promise<vo
   }
 
   const paidAmount = addMoney(studentFee.paidAmount, amount);
-  const status = computeFeeStatus(paidAmount, totalDue, studentFee.dueDate);
+  const status = feeStatus(paidAmount, totalDue, studentFee.dueDate);
   const year = Number(pktDateKey(paymentDate).slice(0, 4));
 
   let paymentId: string;
@@ -819,17 +839,20 @@ interface ClassStat {
   pending: number;
 }
 
-async function computeStatsForMonth(schoolId: string, monthYear: string) {
-  const studentFees = await prisma.studentFee.findMany({
+async function computeStatsForMonth(schoolId: string, monthYear: string, rule: LateRule | null) {
+  const rows = await prisma.studentFee.findMany({
     where: { schoolId, feeStructure: { monthYear } },
     select: {
+      netPayable: true,
       totalDue: true,
       paidAmount: true,
       lateFine: true,
       status: true,
+      dueDate: true,
       feeStructure: { select: { classNumber: true } },
     },
   });
+  const studentFees = rows.map((fee) => withCurrentFee(fee, rule));
 
   let totalDue = 0;
   let totalCollected = 0;
@@ -893,7 +916,7 @@ export async function getFinanceStats(req: AuthRequest, res: Response): Promise<
     return;
   }
 
-  const stats = await computeStatsForMonth(schoolId, monthYear);
+  const stats = await computeStatsForMonth(schoolId, monthYear, await getLateRule(schoolId));
   send(res, 200, stats);
 }
 
@@ -918,9 +941,10 @@ export async function getStatsTrend(req: AuthRequest, res: Response): Promise<vo
   const months = Math.min(24, Math.max(1, parseInt(String(req.query.months ?? '6'), 10) || 6));
   const periods = lastNMonths(months);
 
+  const rule = await getLateRule(schoolId);
   const trend = [];
   for (const period of periods) {
-    const stats = await computeStatsForMonth(schoolId, period.monthYear);
+    const stats = await computeStatsForMonth(schoolId, period.monthYear, rule);
     trend.push({
       month: period.monthYear,
       monthLabel: period.monthLabel,
@@ -974,8 +998,8 @@ export async function getOverdueStudents(req: AuthRequest, res: Response): Promi
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
 
-  const fees = await prisma.studentFee.findMany({
-    where: { schoolId, status: 'overdue' },
+  const rows = await prisma.studentFee.findMany({
+    where: { schoolId, status: { not: 'paid' }, dueDate: { lt: new Date() } },
     include: {
       student: {
         select: {
@@ -987,7 +1011,8 @@ export async function getOverdueStudents(req: AuthRequest, res: Response): Promi
     orderBy: { dueDate: 'asc' },
   });
 
-  const now = Date.now();
+  const rule = await getLateRule(schoolId);
+  const fees = rows.map((f) => withCurrentFee(f, rule)).filter((f) => f.status === 'overdue');
   const overdue = fees.map((f) => ({
     studentName: f.student.name,
     className: f.student.studentProfile?.class.number ?? null,
@@ -995,7 +1020,7 @@ export async function getOverdueStudents(req: AuthRequest, res: Response): Promi
     totalDue: f.totalDue,
     paidAmount: f.paidAmount,
     dueDate: f.dueDate,
-    daysOverdue: Math.floor((now - f.dueDate.getTime()) / (1000 * 60 * 60 * 24)),
+    daysOverdue: daysLate(f.dueDate),
   }));
 
   send(res, 200, { overdue });
@@ -1070,8 +1095,12 @@ interface ReportClassGroup {
  * Per-student, per-class breakdown for a month — stored as FinanceReport.meta
  * so a generated report stays a frozen snapshot even if fees are edited later.
  */
-async function computeReportDetail(schoolId: string, monthYear: string): Promise<ReportClassGroup[]> {
-  const studentFees = await prisma.studentFee.findMany({
+async function computeReportDetail(
+  schoolId: string,
+  monthYear: string,
+  rule: LateRule | null
+): Promise<ReportClassGroup[]> {
+  const rows = await prisma.studentFee.findMany({
     where: { schoolId, feeStructure: { monthYear } },
     include: {
       student: {
@@ -1087,6 +1116,7 @@ async function computeReportDetail(schoolId: string, monthYear: string): Promise
     },
   });
 
+  const studentFees = rows.map((fee) => withCurrentFee(fee, rule));
   const groups = new Map<string, ReportClassGroup>();
 
   for (const fee of studentFees) {
@@ -1149,8 +1179,9 @@ export async function generateFinanceReport(req: AuthRequest, res: Response): Pr
   }
   const { monthYear } = parsed.data;
 
-  const stats = await computeStatsForMonth(schoolId, monthYear);
-  const byClass = await computeReportDetail(schoolId, monthYear);
+  const rule = await getLateRule(schoolId);
+  const stats = await computeStatsForMonth(schoolId, monthYear, rule);
+  const byClass = await computeReportDetail(schoolId, monthYear, rule);
   const meta = { byClass } as unknown as Prisma.InputJsonValue;
 
   const report = await prisma.financeReport.upsert({

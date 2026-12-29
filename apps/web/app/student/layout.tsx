@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Loader2, Menu, X } from 'lucide-react';
+import { Loader2, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
@@ -18,7 +18,9 @@ import { useIsDarkMode } from '@/lib/useIsDarkMode';
 import { WrongPortalAccess } from '@/components/wrong-portal';
 import { useFeatures } from '@/lib/FeaturesContext';
 import type { SchoolFeatures } from '@/lib/FeaturesContext';
+import { NotificationBell } from '@/components/notification-bell';
 import { PortalToggles } from '@/components/portal-toggles';
+import { useUnreadNotifications } from '@/lib/notifications';
 
 const NAV_ITEMS: { href: string; key: TranslationKey; icon?: string; feature?: keyof SchoolFeatures }[] = [
   { href: '/student', key: 'dashboard' },
@@ -26,6 +28,7 @@ const NAV_ITEMS: { href: string; key: TranslationKey; icon?: string; feature?: k
   { href: '/student/grades', key: 'grades' },
   { href: '/student/attendance', key: 'attendance', feature: 'featureAttendance' },
   { href: '/student/timetable', key: 'timetable', feature: 'featureTimetable' },
+  { href: '/student/leave', key: 'myLeave', feature: 'featureLeaveRequests' },
   { href: '/student/fees', key: 'fees', feature: 'featureFinance' },
   { href: '/student/badges', key: 'badges', feature: 'featureBadges' },
   { href: '/student/insights', key: 'insights', icon: '🤖', feature: 'featureAiInsights' },
@@ -46,7 +49,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
   const checkingSession = useSessionGuard();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { refreshUnreadCount } = useUnreadNotifications();
 
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.feature || hasFeature(item.feature));
 
@@ -55,24 +58,6 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
     setPendingHref(null);
     setMobileNavOpen(false);
   }, [pathname]);
-
-  // Refresh the unread count on every route change — cheap, and keeps the
-  // bell accurate right after the student reads/marks notifications.
-  useEffect(() => {
-    if (!accessToken) return;
-    let cancelled = false;
-    api
-      .get<{ success: boolean; data: { notifications: { isRead: boolean }[] } }>(
-        '/api/student/notifications'
-      )
-      .then((res) => {
-        if (!cancelled) setUnreadCount(res.data.data.notifications.filter((n) => !n.isRead).length);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, pathname]);
 
   // New-activity popups — checked on mount and every 5 minutes. Marking a
   // notification read the moment its toast is shown (rather than waiting for
@@ -86,7 +71,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
         const res = await api.get<{
           success: boolean;
           data: { notifications: { id: string; type: string; message: string }[] };
-        }>('/api/student/notifications', { params: { unread: 'true' } });
+        }>('/api/notifications', { params: { unread: 'true', limit: 100 } });
 
         const activityNotifications = res.data.data.notifications.filter(
           (n) => n.type === 'ACTIVITY_PUBLISHED'
@@ -101,11 +86,11 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
               onClick: () => router.push('/student/activities'),
             },
           });
-          api.patch(`/api/student/notifications/${n.id}/read`).catch(() => {});
         }
 
         if (activityNotifications.length > 0) {
-          setUnreadCount((c) => Math.max(0, c - activityNotifications.length));
+          await Promise.allSettled(activityNotifications.map((n) => api.patch(`/api/notifications/${n.id}/read`)));
+          refreshUnreadCount();
         }
       } catch {
         // ignore — the notification bell/page still show these if this poll fails
@@ -115,7 +100,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
     checkNewActivityToasts();
     const interval = setInterval(checkNewActivityToasts, 5 * 60 * 1000);
     return () => clearInterval(interval);
-  }, [accessToken, router]);
+  }, [accessToken, router, refreshUnreadCount]);
 
   async function handleLogout() {
     try {
@@ -215,18 +200,7 @@ export default function StudentLayout({ children }: { children: ReactNode }) {
             <span className="text-sm font-medium">{user?.name ?? 'Student'}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href="/student/notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </Link>
+            <NotificationBell href="/student/notifications" />
             <PortalToggles />
             <LogoutButton onConfirm={handleLogout} label={t('logout', language)} />
           </div>

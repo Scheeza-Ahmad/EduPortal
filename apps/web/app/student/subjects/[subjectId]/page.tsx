@@ -26,6 +26,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { AttachmentLink } from '@/components/attachment-link';
 import { FileUploadField } from '@/components/file-upload-field';
 
 type Status = 'pending' | 'submitted' | 'late';
@@ -212,7 +213,10 @@ export default function StudentSubjectPage() {
                     <TableBody>
                       {activities.map((activity) => (
                         <TableRow key={activity.id}>
-                          <TableCell className="font-medium">{activity.title}</TableCell>
+                          <TableCell className="font-medium">
+                            {activity.title}
+                            <AttachmentLink url={activity.fileUrl} className="mt-1 flex text-xs font-normal" />
+                          </TableCell>
                           <TableCell>{new Date(activity.dueDate).toLocaleString()}</TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
@@ -279,9 +283,10 @@ export default function StudentSubjectPage() {
             {submittingActivity?.description && (
               <p className="text-sm text-muted-foreground">{submittingActivity.description}</p>
             )}
+            <AttachmentLink url={submittingActivity?.fileUrl} label="Open the teacher's file" />
 
             <div className="space-y-2">
-              <Label htmlFor="submit-file">Attachment (optional)</Label>
+              <Label htmlFor="submit-file">Your file (optional)</Label>
               <FileUploadField id="submit-file" value={fileUrl} onChange={setFileUrl} label="Attachment" />
             </div>
 

@@ -18,6 +18,7 @@ import { WrongPortalAccess } from '@/components/wrong-portal';
 import { useFeatures } from '@/lib/FeaturesContext';
 import type { SchoolFeatures } from '@/lib/FeaturesContext';
 import { Badge } from '@/components/ui/badge';
+import { NotificationBell } from '@/components/notification-bell';
 import { PortalToggles } from '@/components/portal-toggles';
 import { AdminSearchBar } from '@/components/admin-search-bar';
 
@@ -185,6 +186,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <AdminSearchBar />
 
           <div className="flex items-center gap-2">
+            <NotificationBell href="/admin/notifications" />
             <PortalToggles />
             <LogoutButton onConfirm={handleLogout} label={t('logout', language)} />
           </div>

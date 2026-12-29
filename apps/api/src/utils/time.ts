@@ -60,6 +60,19 @@ export function pktMonthStart(at: Date = new Date(), monthOffset = 0): Date {
   return new Date(`${year}-${month}-01T00:00:00${PKT_OFFSET}`);
 }
 
+const dayLabelFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SCHOOL_TIMEZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** "3 Jan 2027", or "3 Jan 2027 to 5 Jan 2027" when the days differ (PKT). */
+export function dayRangeLabel(from: Date, to: Date): string {
+  const [a, b] = [dayLabelFormatter.format(from), dayLabelFormatter.format(to)];
+  return a === b ? a : `${a} to ${b}`;
+}
+
 /** Lowercase weekday name in PKT: "monday" … "sunday". */
 export function pktWeekday(at: Date = new Date()): string {
   return weekdayFormatter.format(at).toLowerCase();

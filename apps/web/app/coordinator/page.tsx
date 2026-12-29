@@ -3,7 +3,7 @@
 import useSWR from 'swr';
 import { useRouter } from 'next/navigation';
 import { fetcher } from '@/lib/api';
-import { dynamicChart } from '@/lib/dynamicChart';
+import { Recharts } from '@/components/recharts';
 import { useAuthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,20 +11,6 @@ import { ErrorState } from '@/components/shared/ErrorState';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
-const Bar = dynamicChart(() => import('recharts').then((m) => m.Bar));
-const BarChart = dynamicChart(() => import('recharts').then((m) => m.BarChart));
-const CartesianGrid = dynamicChart(() => import('recharts').then((m) => m.CartesianGrid));
-const Cell = dynamicChart(() => import('recharts').then((m) => m.Cell));
-const Legend = dynamicChart(() => import('recharts').then((m) => m.Legend));
-const Line = dynamicChart(() => import('recharts').then((m) => m.Line));
-const LineChart = dynamicChart(() => import('recharts').then((m) => m.LineChart));
-const Pie = dynamicChart(() => import('recharts').then((m) => m.Pie));
-const PieChart = dynamicChart(() => import('recharts').then((m) => m.PieChart));
-const ReferenceLine = dynamicChart(() => import('recharts').then((m) => m.ReferenceLine));
-const ResponsiveContainer = dynamicChart(() => import('recharts').then((m) => m.ResponsiveContainer));
-const Tooltip = dynamicChart(() => import('recharts').then((m) => m.Tooltip));
-const XAxis = dynamicChart(() => import('recharts').then((m) => m.XAxis));
-const YAxis = dynamicChart(() => import('recharts').then((m) => m.YAxis));
 
 interface Stats {
   totalTeachers: number;
@@ -165,19 +151,32 @@ export default function CoordinatorDashboardPage() {
             {teacherChartData.length === 0 ? (
               <p className="text-sm text-muted-foreground">No teachers in this wing yet.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={teacherChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="activities" name="Activities" radius={[4, 4, 0, 0]}>
-                    {teacherChartData.map((entry, i) => (
-                      <Cell key={i} fill={ACTIVITY_COLORS[entry.status]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <Recharts>
+                {({
+                  ResponsiveContainer,
+                  Bar,
+                  BarChart,
+                  CartesianGrid,
+                  Cell,
+                  Tooltip,
+                  XAxis,
+                  YAxis,
+                }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={teacherChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+                      <Tooltip />
+                      <Bar dataKey="activities" name="Activities" radius={[4, 4, 0, 0]}>
+                        {teacherChartData.map((entry, i) => (
+                          <Cell key={i} fill={ACTIVITY_COLORS[entry.status]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             )}
           </CardContent>
         </Card>
@@ -191,17 +190,21 @@ export default function CoordinatorDashboardPage() {
               <p className="text-sm text-muted-foreground">No reports yet.</p>
             ) : (
               <div className="relative h-full w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={donutData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2}>
-                      {donutData.map((entry) => (
-                        <Cell key={entry.name} fill={REPORT_STATUS_COLORS[entry.name] ?? '#94a3b8'} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
+                <Recharts>
+                  {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={donutData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2}>
+                          {donutData.map((entry) => (
+                            <Cell key={entry.name} fill={REPORT_STATUS_COLORS[entry.name] ?? '#94a3b8'} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </Recharts>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
                   <span className="text-2xl font-bold">{totalReports}</span>
                   <span className="text-xs text-muted-foreground">Reports</span>
@@ -222,16 +225,29 @@ export default function CoordinatorDashboardPage() {
             {data.attendanceTrend.length === 0 ? (
               <p className="text-sm text-muted-foreground">No attendance data yet.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.attendanceTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                  <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
-                  <Tooltip formatter={(v: number) => `${v}%`} />
-                  <ReferenceLine y={75} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Target 75%', fontSize: 10, fill: '#ef4444' }} />
-                  <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#6366f1" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
+              <Recharts>
+                {({
+                  ResponsiveContainer,
+                  CartesianGrid,
+                  Line,
+                  LineChart,
+                  ReferenceLine,
+                  Tooltip,
+                  XAxis,
+                  YAxis,
+                }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.attendanceTrend}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                      <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
+                      <Tooltip formatter={(v: number) => `${v}%`} />
+                      <ReferenceLine y={75} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Target 75%', fontSize: 10, fill: '#ef4444' }} />
+                      <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#6366f1" strokeWidth={2} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             )}
           </CardContent>
         </Card>
@@ -244,15 +260,19 @@ export default function CoordinatorDashboardPage() {
             {data.atRiskByClass.length === 0 ? (
               <p className="text-sm text-muted-foreground">No classes yet.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.atRiskByClass}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                  <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="count" name="At-Risk Students" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Recharts>
+                {({ ResponsiveContainer, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.atRiskByClass}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                      <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+                      <Tooltip />
+                      <Bar dataKey="count" name="At-Risk Students" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             )}
           </CardContent>
         </Card>

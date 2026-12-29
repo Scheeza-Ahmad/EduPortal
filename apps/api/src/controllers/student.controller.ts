@@ -2,7 +2,9 @@ import { Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, pktDayStart, pktMonthStart, pktWeekStart } from '../utils/time';
+import { addDays, dateString, dayRangeLabel, parseDateOnly, pktDayStart, pktMonthStart, pktWeekStart } from '../utils/time';
+import { getLateRule, withCurrentFee } from '../utils/fees';
+import { fileLink, fileLinkErrorOr } from '../utils/fileLink';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -140,6 +142,7 @@ export async function getActivities(req: AuthRequest, res: Response): Promise<vo
       description: activity.description,
       dueDate: activity.dueDate,
       totalMarks: activity.totalMarks,
+      fileUrl: activity.fileUrl,
       // Past-due counts as closed even before the hourly lock job runs.
       isLocked: activity.isLocked || activity.dueDate <= new Date(),
       subject: activity.subject,
@@ -239,7 +242,7 @@ export async function getSubjectActivities(req: AuthRequest, res: Response): Pro
 
 const submitSchema = z
   .object({
-    fileUrl: z.string().optional(),
+    fileUrl: fileLink.optional(),
     textContent: z.string().optional(),
   })
   .refine((data) => data.fileUrl || data.textContent, {
@@ -254,7 +257,7 @@ export async function submitActivity(req: AuthRequest, res: Response): Promise<v
 
   const parsed = submitSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Provide a fileUrl or textContent');
+    send(res, 400, undefined, fileLinkErrorOr(parsed.error, 'Attach a file or write your answer.'));
     return;
   }
 
@@ -459,37 +462,7 @@ export async function getAttendance(req: AuthRequest, res: Response): Promise<vo
 }
 
 // =================================================================
-// 6. Notifications
-// =================================================================
-
-export async function getNotifications(req: AuthRequest, res: Response): Promise<void> {
-  const userId = req.user!.userId;
-  const unreadOnly = req.query.unread === 'true';
-
-  const notifications = await prisma.notification.findMany({
-    where: { userId, ...(unreadOnly ? { isRead: false } : {}) },
-    orderBy: { createdAt: 'desc' },
-  });
-
-  send(res, 200, { notifications });
-}
-
-export async function markNotificationRead(req: AuthRequest, res: Response): Promise<void> {
-  const userId = req.user!.userId;
-  const { id } = req.params;
-
-  const existing = await prisma.notification.findFirst({ where: { id, userId } });
-  if (!existing) {
-    send(res, 404, undefined, 'Notification not found');
-    return;
-  }
-
-  const updated = await prisma.notification.update({ where: { id }, data: { isRead: true } });
-  send(res, 200, updated);
-}
-
-// =================================================================
-// 7. Badges
+// 6. Badges
 // =================================================================
 
 export async function getBadges(req: AuthRequest, res: Response): Promise<void> {
@@ -547,11 +520,13 @@ export async function getMyFees(req: AuthRequest, res: Response): Promise<void> 
 
   // StudentFee.studentId points at User.id (not StudentProfile.id) — unlike
   // Grade/Submission/Badge which key off the StudentProfile.
-  const fees = await prisma.studentFee.findMany({
+  const rows = await prisma.studentFee.findMany({
     where: { studentId: userId },
     include: { feeStructure: { select: { monthYear: true, dueDate: true } } },
     orderBy: { dueDate: 'desc' },
   });
+  const rule = await getLateRule(req.user!.schoolId);
+  const fees = rows.map((f) => withCurrentFee(f, rule));
 
   send(res, 200, {
     schoolName: user?.school?.name ?? '',
@@ -580,16 +555,14 @@ export async function getMyFees(req: AuthRequest, res: Response): Promise<void> 
 // Leave Requests
 // =================================================================
 
-const createLeaveRequestSchema = z
-  .object({
-    reason: z.string().min(1).max(1000),
-    fromDate: z.coerce.date(),
-    toDate: z.coerce.date(),
-  })
-  .refine((data) => data.fromDate < data.toDate, {
-    message: 'fromDate must be before toDate',
-    path: ['toDate'],
-  });
+// Approving a leave writes attendance for every day of it, so the range is capped.
+const MAX_LEAVE_DAYS = 60;
+
+const createLeaveRequestSchema = z.object({
+  reason: z.string().trim().min(1).max(1000),
+  fromDate: dateString,
+  toDate: dateString,
+});
 
 // POST /api/student/leave-request
 export async function createLeaveRequest(req: AuthRequest, res: Response): Promise<void> {
@@ -599,10 +572,35 @@ export async function createLeaveRequest(req: AuthRequest, res: Response): Promi
 
   const parsed = createLeaveRequestSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Invalid leave request — check reason and dates');
+    send(res, 400, undefined, 'Enter a reason and valid dates.');
     return;
   }
-  const { reason, fromDate, toDate } = parsed.data;
+  const { reason } = parsed.data;
+  // Stored as calendar days; the same day twice is a one-day leave.
+  const fromDate = parseDateOnly(parsed.data.fromDate)!;
+  const toDate = parseDateOnly(parsed.data.toDate)!;
+  if (toDate < fromDate) {
+    send(res, 400, undefined, "The last day can't be before the first day.");
+    return;
+  }
+  if (toDate >= addDays(fromDate, MAX_LEAVE_DAYS)) {
+    send(res, 400, undefined, `A leave can be at most ${MAX_LEAVE_DAYS} days.`);
+    return;
+  }
+
+  const overlapping = await prisma.leaveRequest.findFirst({
+    where: {
+      requesterId: userId,
+      status: { in: ['pending', 'approved'] },
+      startDate: { lte: toDate },
+      endDate: { gte: fromDate },
+    },
+    select: { id: true },
+  });
+  if (overlapping) {
+    send(res, 409, undefined, 'You already have a leave request for these days.');
+    return;
+  }
 
   let leaveRequest;
   try {
@@ -621,25 +619,28 @@ export async function createLeaveRequest(req: AuthRequest, res: Response): Promi
     return;
   }
 
-  // Notifying the class teacher is best-effort — the request itself already
-  // succeeded above, so a notification failure shouldn't fail the request.
-  if (profile.class.classTeacherId) {
-    try {
-      const student = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  // Best-effort — the request itself already succeeded above, so a
+  // notification failure shouldn't fail it. Without a class teacher the
+  // school admin is the only one who can review it.
+  try {
+    const [student, school] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+      profile.class.classTeacherId
+        ? null
+        : prisma.school.findUnique({ where: { id: profile.class.schoolId }, select: { adminId: true } }),
+    ]);
+    const reviewerId = profile.class.classTeacherId ?? school?.adminId;
+    if (reviewerId) {
       await prisma.notification.create({
         data: {
-          userId: profile.class.classTeacherId,
+          userId: reviewerId,
           type: 'LEAVE_REQUEST_SUBMITTED',
-          message: `${student?.name ?? 'A student'} requested leave from ${fromDate.toLocaleDateString()} to ${toDate.toLocaleDateString()}.`,
+          message: `${student?.name ?? 'A student'} requested leave for ${dayRangeLabel(fromDate, toDate)}.`,
         },
       });
-    } catch (err) {
-      console.error('[createLeaveRequest] Failed to notify class teacher', {
-        classTeacherId: profile.class.classTeacherId,
-        leaveRequestId: leaveRequest.id,
-        err,
-      });
     }
+  } catch (err) {
+    console.error('[createLeaveRequest] Failed to notify the reviewer', { leaveRequestId: leaveRequest.id, err });
   }
 
   send(res, 201, leaveRequest);

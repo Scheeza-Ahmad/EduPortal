@@ -515,6 +515,37 @@ Status: DONE (2026-12-07) — tested, branch fix/phase-6-frontend
     - typecheck (api + web) + lint (0 warnings) + build pass.
 
 ----------------------------------------------------------------
+SEVEN BUGS FOUND IN THE FULL TEST (between Fix Phase 6 and 7)
+Status: DONE + TESTED (2026-12-30) — branch fix/seven-bugs.
+        No database change needed.
+----------------------------------------------------------------
+
+  1. Charts were empty on 4 dashboards: components/recharts.tsx loads
+     the library as one piece (lib/dynamicChart.ts removed).
+  2. Late fee could not be paid: the payment window asks the server for
+     the amount (GET /api/finance/payments/:id/quote). Challan shows the
+     same fine.
+  3. Fees become "overdue" by themselves: api utils/fees.ts works out
+     fine, total and status from today's date everywhere.
+  4. One busy school could lock itself out: requests are counted per
+     user (1000 / 15 min), without sign-in per IP (5000 / 15 min);
+     wrong passwords 100 per IP, still 5 per account.
+  5. Student leave page (/student/leave); one-day leave allowed, max 60
+     days, no overlapping requests.
+  6. Teacher's attachment is shown to the student. Only http/https links
+     can be saved.
+  7. Notification bell + page in every school portal
+     (/api/notifications, same for all roles).
+  +  Two tabs (or a dev-mode reload) refreshing together signed the user
+     out: both now stay signed in.
+
+  Tests: 101 API checks, all 6 roles in the browser (60 pages, no
+  errors), late payment / leave / attachment / bell by clicking.
+
+  Known, still open: 5 addresses answer 500 instead of 404 for an id
+  that doesn't exist; 26 pages are wider than a phone screen (Phase 7).
+
+----------------------------------------------------------------
 FIX PHASE 7 — DESIGN FOUNDATION ("school register" direction)
 Status: PENDING — design direction to be confirmed at phase start
 ----------------------------------------------------------------

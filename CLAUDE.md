@@ -14,7 +14,7 @@
 **GitHub:** Scheeza-Ahmad
 **Mode:** Demo for one school | Free tier only | End-to-end complete build
 **Stage:** Feature build done. Now working through the audit fix phases
-(see phases.txt: Fix Phases 1–5 done, Fix Phase 6 in progress).
+(see phases.txt: Fix Phases 1–6 done, Fix Phase 7 next).
 
 EduPortal is a full-stack school management portal covering:
 authentication, role-based access, student profiles, timetable,
@@ -50,7 +50,7 @@ receipts) and smart automations — all on free tier hosting.
 | Library              | Purpose                                          |
 |----------------------|--------------------------------------------------|
 | Helmet.js            | Secure HTTP headers (XSS, clickjacking, MIME)    |
-| express-rate-limit   | Max 5 login attempts / IP / 15 min               |
+| express-rate-limit   | 5 wrong logins / account; 1000 requests / user / 15 min |
 | bcrypt (rounds=12)   | Password hashing                                 |
 | JWT httpOnly cookie  | Refresh token — XSS-safe storage                |
 | JWT memory storage   | Access token — never in localStorage             |
@@ -125,8 +125,8 @@ dropped.
 Current work: the audit fix phases in phases.txt, one at a time, each
 tested before the next.
 
-- [x] Fix Phases 1–5 — auth, data integrity, money, sessions, backups/uploads
-- [ ] Fix Phase 6 — frontend bugs & cleanup        ← CURRENT
+- [x] Fix Phases 1–6 — auth, data integrity, money, sessions, backups/uploads, frontend bugs
+- [x] Seven bugs from the full test (see phases.txt)
 - [ ] Fix Phases 7–9 — design foundation, page redesign, transitions
 - [ ] Fix Phase 10 — tests, CI, migration baseline, docs
 
@@ -196,11 +196,12 @@ Full list: `apps/api/src/routes/*.ts`. Main groups:
                   timetable, announcements, leave-requests, leave, monthly-report,
                   class-fees, fee-defaulters
 /api/finance      school-info, setup (settings, late-fee-rule), discount-policies,
-                  fee-structure, student-fees, payments (Idempotency-Key header),
+                  fee-structure, student-fees, payments (+ /:studentFeeId/quote; Idempotency-Key header),
                   stats, reports
 /api/student      dashboard, subjects, activities, submit, submissions, grades,
-                  grade-card, attendance, timetable, notifications, badges, fees,
+                  grade-card, attendance, timetable, badges, fees,
                   leave-request(s), ai-insights
+/api/notifications  any signed-in role, own only: list, unread-count, :id/read, read-all
 /api/upload       POST — file checked by extension, MIME and magic bytes
 ```
 
@@ -211,7 +212,7 @@ Full list: `apps/api/src/routes/*.ts`. Main groups:
 ```
 1. POST /api/auth/login
    → validate with Zod
-   → check rate limits (5 attempts / account / 15min, 30 / IP / 15min)
+   → check rate limits (5 wrong tries / account / 15min, 100 / IP / 15min)
    → bcrypt.compare(password, hash)
    → generate accessToken (15min, JWT, signed with ACCESS_SECRET)
    → generate refreshToken (7d, JWT, signed with REFRESH_SECRET)
@@ -227,7 +228,8 @@ Full list: `apps/api/src/routes/*.ts`. Main groups:
    → frontend calls POST /api/auth/refresh
    → server reads httpOnly cookie, verifies refreshToken
    → rotates it: old token marked revoked + rotatedAt, new pair issued
-   → a revoked token reused after a 30s grace = theft → all sessions revoked
+   → same token again within 30s = another tab → also gets a session
+   → reused after the 30s grace = theft → all sessions revoked
 ```
 
 Reset and account-setup codes live in PasswordResetToken (max 5 wrong
@@ -293,6 +295,9 @@ jobs are listed in jobs/registry.ts.
   web `lib/dates.ts` (never use the browser's local time for "today")
 - Money: Decimal(12,2) in the DB, all arithmetic in paisa via
   `utils/money.ts`; Decimals are sent to the web as numbers
+- Late fine / overdue: never read from the row for an unpaid fee — always
+  through `utils/fees.ts`, which works them out from today's date
+- Charts: use `components/recharts.tsx`; never wrap single recharts pieces
 - Emails: every value put into HTML goes through `escapeHtml` /
   the `emailTemplate.ts` helpers
 - Branding: cached per school in localStorage (`school_branding:<schoolId>`);
@@ -328,8 +333,9 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] All portals built (super admin, school admin, coordinator, teacher,
       finance, student)
 - [x] Full audit done; fixes running in phases (phases.txt)
-- [x] Fix Phases 1–5 merged to main
-- [ ] Fix Phase 6 — frontend bugs & cleanup (in progress)
+- [x] Fix Phases 1–6 merged to main
+- [x] Seven bugs from the full test fixed
+- [ ] Fix Phase 7 — design foundation (next)
 
 ---
 

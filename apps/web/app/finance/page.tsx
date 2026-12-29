@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
-import { dynamicChart } from '@/lib/dynamicChart';
+import { Recharts } from '@/components/recharts';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,19 +11,6 @@ import { ErrorState } from '@/components/shared/ErrorState';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
-const Area = dynamicChart(() => import('recharts').then((m) => m.Area));
-const AreaChart = dynamicChart(() => import('recharts').then((m) => m.AreaChart));
-const Bar = dynamicChart(() => import('recharts').then((m) => m.Bar));
-const BarChart = dynamicChart(() => import('recharts').then((m) => m.BarChart));
-const CartesianGrid = dynamicChart(() => import('recharts').then((m) => m.CartesianGrid));
-const Cell = dynamicChart(() => import('recharts').then((m) => m.Cell));
-const Legend = dynamicChart(() => import('recharts').then((m) => m.Legend));
-const Pie = dynamicChart(() => import('recharts').then((m) => m.Pie));
-const PieChart = dynamicChart(() => import('recharts').then((m) => m.PieChart));
-const ResponsiveContainer = dynamicChart(() => import('recharts').then((m) => m.ResponsiveContainer));
-const Tooltip = dynamicChart(() => import('recharts').then((m) => m.Tooltip));
-const XAxis = dynamicChart(() => import('recharts').then((m) => m.XAxis));
-const YAxis = dynamicChart(() => import('recharts').then((m) => m.YAxis));
 
 interface ClassStat {
   classNumber: number;
@@ -182,31 +169,44 @@ export default function FinanceDashboardPage() {
                 {trend.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No trend data yet.</p>
                 ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="monthLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
-                      <Tooltip formatter={(v: number) => money(v)} />
-                      <Legend />
-                      <Area
-                        type="monotone"
-                        dataKey="totalCollected"
-                        name="Collected"
-                        stroke="#22c55e"
-                        fill="#22c55e"
-                        fillOpacity={0.35}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="totalPending"
-                        name="Pending"
-                        stroke="#f97316"
-                        fill="#f97316"
-                        fillOpacity={0.35}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <Recharts>
+                    {({
+                      ResponsiveContainer,
+                      Area,
+                      AreaChart,
+                      CartesianGrid,
+                      Legend,
+                      Tooltip,
+                      XAxis,
+                      YAxis,
+                    }) => (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={trend}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                          <XAxis dataKey="monthLabel" tick={{ fontSize: 12 }} />
+                          <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
+                          <Tooltip formatter={(v: number) => money(v)} />
+                          <Legend />
+                          <Area
+                            type="monotone"
+                            dataKey="totalCollected"
+                            name="Collected"
+                            stroke="#22c55e"
+                            fill="#22c55e"
+                            fillOpacity={0.35}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="totalPending"
+                            name="Pending"
+                            stroke="#f97316"
+                            fill="#f97316"
+                            fillOpacity={0.35}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    )}
+                  </Recharts>
                 )}
               </CardContent>
             </Card>
@@ -220,24 +220,28 @@ export default function FinanceDashboardPage() {
                   <p className="text-sm text-muted-foreground">No fee records for this month.</p>
                 ) : (
                   <div className="relative h-full w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={donutData}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius="55%"
-                          outerRadius="80%"
-                          paddingAngle={2}
-                        >
-                          {donutData.map((entry) => (
-                            <Cell key={entry.name} fill={DONUT_COLORS[entry.name]} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
+                    <Recharts>
+                      {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={donutData}
+                              dataKey="value"
+                              nameKey="name"
+                              innerRadius="55%"
+                              outerRadius="80%"
+                              paddingAngle={2}
+                            >
+                              {donutData.map((entry) => (
+                                <Cell key={entry.name} fill={DONUT_COLORS[entry.name]} />
+                              ))}
+                            </Pie>
+                            <Tooltip />
+                            <Legend />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      )}
+                    </Recharts>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
                       <span className="text-2xl font-bold">{stats.collectionRate.toFixed(0)}%</span>
                       <span className="text-xs text-muted-foreground">Collected</span>
@@ -258,17 +262,30 @@ export default function FinanceDashboardPage() {
                 {classChartData.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No fee structures for this month.</p>
                 ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={classChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
-                      <Tooltip formatter={(v: number) => money(v)} />
-                      <Legend />
-                      <Bar dataKey="Collected" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="Pending" fill="#f97316" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  <Recharts>
+                    {({
+                      ResponsiveContainer,
+                      Bar,
+                      BarChart,
+                      CartesianGrid,
+                      Legend,
+                      Tooltip,
+                      XAxis,
+                      YAxis,
+                    }) => (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={classChartData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                          <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
+                          <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
+                          <Tooltip formatter={(v: number) => money(v)} />
+                          <Legend />
+                          <Bar dataKey="Collected" fill="#22c55e" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="Pending" fill="#f97316" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </Recharts>
                 )}
               </CardContent>
             </Card>
@@ -281,15 +298,27 @@ export default function FinanceDashboardPage() {
                 {activity.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No payment activity yet.</p>
                 ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={activity}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="dayLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="count" name="Payments" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  <Recharts>
+                    {({
+                      ResponsiveContainer,
+                      Bar,
+                      BarChart,
+                      CartesianGrid,
+                      Tooltip,
+                      XAxis,
+                      YAxis,
+                    }) => (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={activity}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                          <XAxis dataKey="dayLabel" tick={{ fontSize: 12 }} />
+                          <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+                          <Tooltip />
+                          <Bar dataKey="count" name="Payments" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </Recharts>
                 )}
               </CardContent>
             </Card>

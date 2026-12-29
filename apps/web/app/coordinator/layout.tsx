@@ -17,6 +17,7 @@ import { useIsDarkMode } from '@/lib/useIsDarkMode';
 import { WrongPortalAccess } from '@/components/wrong-portal';
 import { useFeatures } from '@/lib/FeaturesContext';
 import type { SchoolFeatures } from '@/lib/FeaturesContext';
+import { NotificationBell } from '@/components/notification-bell';
 import { PortalToggles } from '@/components/portal-toggles';
 
 const NAV_ITEMS: { href: string; key: TranslationKey; feature?: keyof SchoolFeatures }[] = [
@@ -144,6 +145,7 @@ export default function CoordinatorLayout({ children }: { children: ReactNode })
             <span className="text-sm font-medium">{user?.name ?? 'Coordinator'}</span>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell href="/coordinator/notifications" />
             <PortalToggles />
             <LogoutButton onConfirm={handleLogout} label={t('logout', language)} />
           </div>

@@ -4,24 +4,11 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { openBrandingPreview } from '@/lib/BrandingContext';
-import { dynamicChart } from '@/lib/dynamicChart';
+import { Recharts } from '@/components/recharts';
 import { CHART_COLORS } from '@/lib/chartColors';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
-const Bar = dynamicChart(() => import('recharts').then((m) => m.Bar));
-const BarChart = dynamicChart(() => import('recharts').then((m) => m.BarChart));
-const CartesianGrid = dynamicChart(() => import('recharts').then((m) => m.CartesianGrid));
-const Cell = dynamicChart(() => import('recharts').then((m) => m.Cell));
-const Legend = dynamicChart(() => import('recharts').then((m) => m.Legend));
-const Line = dynamicChart(() => import('recharts').then((m) => m.Line));
-const LineChart = dynamicChart(() => import('recharts').then((m) => m.LineChart));
-const Pie = dynamicChart(() => import('recharts').then((m) => m.Pie));
-const PieChart = dynamicChart(() => import('recharts').then((m) => m.PieChart));
-const ResponsiveContainer = dynamicChart(() => import('recharts').then((m) => m.ResponsiveContainer));
-const Tooltip = dynamicChart(() => import('recharts').then((m) => m.Tooltip));
-const XAxis = dynamicChart(() => import('recharts').then((m) => m.XAxis));
-const YAxis = dynamicChart(() => import('recharts').then((m) => m.YAxis));
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -399,49 +386,62 @@ export default function SuperAdminDashboardPage() {
               <CardTitle className="text-base">User Growth (last 6 months)</CardTitle>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={analytics?.userGrowth ?? []}>
-                  <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    stroke={CHART_COLORS.axis}
-                    tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    stroke={CHART_COLORS.axis}
-                    tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                    tickLine={false}
-                    allowDecimals={false}
-                  />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line
-                    type="monotone"
-                    dataKey="students"
-                    name="Students"
-                    stroke={CHART_COLORS.series1}
-                    strokeWidth={2}
-                    dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="teachers"
-                    name="Teachers"
-                    stroke={CHART_COLORS.series2}
-                    strokeWidth={2}
-                    dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="admins"
-                    name="Admins"
-                    stroke={CHART_COLORS.series3}
-                    strokeWidth={2}
-                    dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <Recharts height={260}>
+                {({
+                  ResponsiveContainer,
+                  CartesianGrid,
+                  Legend,
+                  Line,
+                  LineChart,
+                  Tooltip,
+                  XAxis,
+                  YAxis,
+                }) => (
+                  <ResponsiveContainer width="100%" height={260}>
+                    <LineChart data={analytics?.userGrowth ?? []}>
+                      <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
+                      <XAxis
+                        dataKey="month"
+                        stroke={CHART_COLORS.axis}
+                        tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        stroke={CHART_COLORS.axis}
+                        tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
+                        tickLine={false}
+                        allowDecimals={false}
+                      />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Line
+                        type="monotone"
+                        dataKey="students"
+                        name="Students"
+                        stroke={CHART_COLORS.series1}
+                        strokeWidth={2}
+                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="teachers"
+                        name="Teachers"
+                        stroke={CHART_COLORS.series2}
+                        strokeWidth={2}
+                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="admins"
+                        name="Admins"
+                        stroke={CHART_COLORS.series3}
+                        strokeWidth={2}
+                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              </Recharts>
             </CardContent>
           </Card>
 
@@ -451,40 +451,53 @@ export default function SuperAdminDashboardPage() {
                 <CardTitle className="text-base">Activity (last 7 days)</CardTitle>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart data={analytics?.activityTrend ?? []} barGap={4}>
-                    <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                    <XAxis
-                      dataKey="date"
-                      stroke={CHART_COLORS.axis}
-                      tick={{ fill: CHART_COLORS.textSecondary, fontSize: 11 }}
-                      tickLine={false}
-                      tickFormatter={(d: string) => d.slice(5)}
-                    />
-                    <YAxis
-                      stroke={CHART_COLORS.axis}
-                      tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                      tickLine={false}
-                      allowDecimals={false}
-                    />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar
-                      dataKey="activities"
-                      name="Activities"
-                      fill={CHART_COLORS.series1}
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={24}
-                    />
-                    <Bar
-                      dataKey="submissions"
-                      name="Submissions"
-                      fill={CHART_COLORS.series2}
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={24}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+                <Recharts height={240}>
+                  {({
+                    ResponsiveContainer,
+                    Bar,
+                    BarChart,
+                    CartesianGrid,
+                    Legend,
+                    Tooltip,
+                    XAxis,
+                    YAxis,
+                  }) => (
+                    <ResponsiveContainer width="100%" height={240}>
+                      <BarChart data={analytics?.activityTrend ?? []} barGap={4}>
+                        <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
+                        <XAxis
+                          dataKey="date"
+                          stroke={CHART_COLORS.axis}
+                          tick={{ fill: CHART_COLORS.textSecondary, fontSize: 11 }}
+                          tickLine={false}
+                          tickFormatter={(d: string) => d.slice(5)}
+                        />
+                        <YAxis
+                          stroke={CHART_COLORS.axis}
+                          tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
+                          tickLine={false}
+                          allowDecimals={false}
+                        />
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Bar
+                          dataKey="activities"
+                          name="Activities"
+                          fill={CHART_COLORS.series1}
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={24}
+                        />
+                        <Bar
+                          dataKey="submissions"
+                          name="Submissions"
+                          fill={CHART_COLORS.series2}
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={24}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </Recharts>
               </CardContent>
             </Card>
 
@@ -494,25 +507,29 @@ export default function SuperAdminDashboardPage() {
               </CardHeader>
               <CardContent>
                 {hasSubmissionData ? (
-                  <ResponsiveContainer width="100%" height={240}>
-                    <PieChart>
-                      <Pie
-                        data={submissionDonutData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={55}
-                        outerRadius={85}
-                        paddingAngle={2}
-                        label={({ percent }: { percent?: number }) => `${Math.round((percent ?? 0) * 100)}%`}
-                      >
-                        {submissionDonutData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} stroke="#fcfcfb" strokeWidth={2} />
-                        ))}
-                      </Pie>
-                      <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Tooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <Recharts height={240}>
+                    {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
+                      <ResponsiveContainer width="100%" height={240}>
+                        <PieChart>
+                          <Pie
+                            data={submissionDonutData}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={55}
+                            outerRadius={85}
+                            paddingAngle={2}
+                            label={({ percent }: { percent?: number }) => `${Math.round((percent ?? 0) * 100)}%`}
+                          >
+                            {submissionDonutData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.color} stroke="#fcfcfb" strokeWidth={2} />
+                            ))}
+                          </Pie>
+                          <Legend wrapperStyle={{ fontSize: 12 }} />
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    )}
+                  </Recharts>
                 ) : (
                   <div className="flex h-[240px] items-center justify-center text-center text-sm text-muted-foreground">
                     No submissions yet — data will appear once students start

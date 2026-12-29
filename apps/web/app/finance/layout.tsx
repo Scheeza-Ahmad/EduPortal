@@ -15,6 +15,7 @@ import { LogoutButton } from '@/components/logout-button';
 import { defaultBranding, useBranding } from '@/lib/BrandingContext';
 import { useIsDarkMode } from '@/lib/useIsDarkMode';
 import { WrongPortalAccess } from '@/components/wrong-portal';
+import { NotificationBell } from '@/components/notification-bell';
 import { PortalToggles } from '@/components/portal-toggles';
 
 const NAV_ITEMS = [
@@ -188,6 +189,7 @@ export default function FinanceLayout({ children }: { children: ReactNode }) {
             <span className="text-sm font-medium">{user?.name ?? 'Finance'}</span>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell href="/finance/notifications" />
             <PortalToggles />
             <LogoutButton onConfirm={handleLogout} label={t('logout', language)} />
           </div>
