@@ -1,0 +1,45 @@
+name: Keep database awake
+
+# Supabase pauses a free project after about 7 days with little database
+# activity. This asks the database something small a few times a day.
+#
+# Needs one repository secret: Settings > Secrets and variables > Actions >
+# New repository secret, name DATABASE_URL, value = DATABASE_URL from .env.
+#
+# If this fails, the database is probably paused: open supabase.com, then the
+# project, and press "Resume project".
+
+on:
+  schedule:
+    - cron: '17 1,5,9,13,17 * * *' # UTC, 06:17 to 22:17 in Pakistan
+  workflow_dispatch: # "Run workflow" button
+
+permissions: {}
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: '20'
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::The DATABASE_URL secret is not set, so nothing was done."
+            exit 0
+          fi
+          # psql doesn't know Prisma's own options (?pgbouncer=true...).
+          url="${DATABASE_URL%%\?*}"
+          # This log is public: print neither results nor connection details.
+          for attempt in 1 2 3; do
+            if psql "$url" -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "User"' -c 'SELECT count(*) FROM "School"' > /dev/null 2>&1; then
+              echo "The database answered."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The database did not answer. It may be paused: open supabase.com and press Resume project."
+          exit 1
