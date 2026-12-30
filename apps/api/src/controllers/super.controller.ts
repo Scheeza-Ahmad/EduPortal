@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, pktDateKey, pktDayStart, pktMonthStart } from '../utils/time';
+import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart, pktMonthStart } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -13,6 +13,7 @@ import { BACKUP_FOLDER, isCloudinaryConfigured, privateDownloadUrl } from '../ut
 import { sendWelcomeEmail } from '../jobs/welcomeEmail';
 import { calculateSchoolHealthScores } from '../jobs/schoolHealthScore';
 import { emailSchema } from '../utils/email';
+import { forgetAccount, forgetAllAccounts } from '../utils/accountStatus';
 
 // ---------------------------------------------------------------
 // GET /api/super/stats
@@ -354,6 +355,7 @@ export async function updateSchool(req: AuthRequest, res: Response): Promise<voi
     where: { id },
     data: parsed.data,
   });
+  forgetAllAccounts(); // closing or reopening applies at once
 
   await auditLog({
     userId: req.user!.userId,
@@ -378,6 +380,7 @@ export async function deleteSchool(req: AuthRequest, res: Response): Promise<voi
     where: { id },
     data: { isActive: false },
   });
+  forgetAllAccounts();
 
   await auditLog({
     userId: req.user!.userId,
@@ -425,6 +428,7 @@ export async function assignAdmin(req: AuthRequest, res: Response): Promise<void
       data: { schoolId, role: 'school_admin' },
     }),
   ]);
+  forgetAccount(userId);
 
   await auditLog({
     userId: req.user!.userId,
@@ -751,14 +755,21 @@ async function resolveTargetNames(
 export async function getAuditLogs(req: AuthRequest, res: Response): Promise<void> {
   const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? '20'), 10) || 20));
-  const { action, startDate, endDate } = req.query;
+  const { action } = req.query;
+  const startDate = dateString.optional().safeParse(req.query.startDate || undefined);
+  const endDate = dateString.optional().safeParse(req.query.endDate || undefined);
+  if (!startDate.success || !endDate.success) {
+    send(res, 400, undefined, 'Invalid date');
+    return;
+  }
 
   const where: Record<string, unknown> = {};
   if (action) where.action = String(action);
-  if (startDate || endDate) {
+  if (startDate.data || endDate.data) {
+    // Whole days in Pakistan time; the end date's own day is included.
     where.createdAt = {
-      ...(startDate ? { gte: new Date(String(startDate)) } : {}),
-      ...(endDate ? { lte: new Date(String(endDate)) } : {}),
+      ...(startDate.data ? { gte: pktDayStart(parseDateOnly(startDate.data)!) } : {}),
+      ...(endDate.data ? { lt: addDays(pktDayStart(parseDateOnly(endDate.data)!), 1) } : {}),
     };
   }
 
@@ -837,6 +848,13 @@ export async function impersonateUser(req: AuthRequest, res: Response): Promise<
   if (!targetUser || !targetUser.isActive) {
     send(res, 404, undefined, 'User not found');
     return;
+  }
+  if (targetUser.schoolId) {
+    const school = await prisma.school.findUnique({ where: { id: targetUser.schoolId }, select: { isActive: true } });
+    if (!school?.isActive) {
+      send(res, 400, undefined, 'This school is closed. Reopen it first.');
+      return;
+    }
   }
   // A platform admin can't take over another platform admin's account.
   if (targetUser.role === 'super_admin') {

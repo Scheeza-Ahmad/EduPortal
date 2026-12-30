@@ -11,7 +11,11 @@ export function startUngradedReminder(): void {
       threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
       const ungraded = await prisma.submission.findMany({
-        where: { submittedAt: { lte: threeDaysAgo }, grade: null },
+        where: {
+          submittedAt: { lte: threeDaysAgo },
+          grade: null,
+          activity: { isActive: true, createdBy: { isActive: true, school: { isActive: true } } },
+        },
         include: {
           activity: { include: { createdBy: true, subject: { select: { name: true } } } },
         },

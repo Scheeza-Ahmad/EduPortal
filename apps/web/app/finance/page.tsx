@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
+import { pktMonthKey } from '@/lib/dates';
 import { Recharts } from '@/components/recharts';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -68,11 +69,6 @@ const DONUT_COLORS: Record<string, string> = {
   Unpaid: '#94a3b8',
 };
 
-function defaultMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
 function monthYearLabel(monthYear: string): string {
   const [y, m] = monthYear.split('-').map(Number);
   if (!y || !m) return monthYear;
@@ -84,7 +80,7 @@ function money(n: number): string {
 }
 
 export default function FinanceDashboardPage() {
-  const [monthYear, setMonthYear] = useState(defaultMonthYear());
+  const [monthYear, setMonthYear] = useState(pktMonthKey());
 
   // Fix 3 — SWR: month-dependent stats re-fetch only when monthYear changes
   // (it's part of the cache key); the rest are fetched once and cached.
@@ -131,7 +127,7 @@ export default function FinanceDashboardPage() {
         <h1 className="text-xl font-semibold">Finance Dashboard</h1>
         <div className="space-y-2">
           <Label>Month/Year</Label>
-          <Input value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 

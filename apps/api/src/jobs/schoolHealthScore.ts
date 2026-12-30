@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { didAttend } from '../utils/attendance';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
@@ -83,7 +84,7 @@ export async function calculateSchoolHealthScores(): Promise<SchoolHealthResult[
     const sid = r.subject.class.schoolId;
     const entry = attendanceBySchool.get(sid) ?? { present: 0, total: 0 };
     entry.total += 1;
-    if (r.status === 'present') entry.present += 1;
+    if (didAttend(r.status)) entry.present += 1;
     attendanceBySchool.set(sid, entry);
   }
 

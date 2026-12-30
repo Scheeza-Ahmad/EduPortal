@@ -3,16 +3,20 @@ import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { dateString, parseDateOnly, pktMonthStart } from '../utils/time';
+import { dateString, dayRangeLabel, parseDateOnly, pktMonthStart, pktToday } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
 import { sendWelcomeEmail } from '../jobs/welcomeEmail';
 import { buildReportCard } from '../services/reportCard';
-import { applyLeaveAttendance } from '../utils/leaveAttendance';
+import { applyLeaveAttendance, removeLeaveAttendance } from '../utils/leaveAttendance';
 import { notifyAnnouncementAudience, notifyAnnouncementRecipients } from '../utils/announcementNotify';
 import { emailSchema, normalizeEmail } from '../utils/email';
 import { generateTempPassword } from '../utils/password';
+import { forgetAccount } from '../utils/accountStatus';
+import { ATTENDED_STATUSES, didAttend } from '../utils/attendance';
+import { parseCsv } from '../utils/csv';
+import { byRollNo } from '../utils/rollNo';
 
 // ---------------------------------------------------------------
 // Shared helpers
@@ -83,6 +87,14 @@ async function rollNoTaken(classId: string, rollNo: string, exceptUserId?: strin
   return Boolean(clash);
 }
 
+/** An active teacher (or coordinator) of this school, to assign to a class or subject. */
+async function findActiveTeacher(schoolId: string, teacherId: string) {
+  return prisma.user.findFirst({
+    where: { id: teacherId, schoolId, isActive: true, role: { in: ['teacher', 'coordinator'] } },
+    select: { id: true },
+  });
+}
+
 function stripPassword<T extends { password: string }>(user: T): Omit<T, 'password'> {
   const { password: _password, ...rest } = user;
   return rest;
@@ -104,9 +116,9 @@ export async function getStats(req: AuthRequest, res: Response): Promise<void> {
       prisma.user.count({ where: { schoolId, role: 'student', isActive: true } }),
       prisma.user.count({ where: { schoolId, role: { in: ['teacher', 'coordinator'] }, isActive: true } }),
       prisma.class.count({ where: { schoolId, isActive: true } }),
-      prisma.activity.count({ where: { subject: { class: { schoolId } } } }),
+      prisma.activity.count({ where: { isActive: true, subject: { class: { schoolId } } } }),
       prisma.attendance.count({
-        where: { subject: { class: { schoolId } }, date: { gte: startOfMonth }, status: 'present' },
+        where: { subject: { class: { schoolId } }, date: { gte: startOfMonth }, status: { in: ATTENDED_STATUSES } },
       }),
       prisma.attendance.count({
         where: { subject: { class: { schoolId } }, date: { gte: startOfMonth } },
@@ -151,7 +163,7 @@ async function computeAttendanceTrend(schoolId: string): Promise<{ weekLabel: st
     const records = weekRecords[i];
     const rate =
       records.length > 0
-        ? Math.round((records.filter((a) => a.status === 'present').length / records.length) * 100)
+        ? Math.round((records.filter((a) => didAttend(a.status)).length / records.length) * 100)
         : 0;
     return { weekLabel, attendanceRate: rate };
   });
@@ -188,7 +200,6 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
   if (!schoolId) return;
 
   const startOfMonth = pktMonthStart();
-  const now = new Date();
 
   const [
     totalStudents,
@@ -207,9 +218,9 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
     prisma.user.count({ where: { schoolId, role: 'student', isActive: true } }),
     prisma.user.count({ where: { schoolId, role: { in: ['teacher', 'coordinator'] }, isActive: true } }),
     prisma.class.count({ where: { schoolId, isActive: true } }),
-    prisma.activity.count({ where: { subject: { class: { schoolId } } } }),
+    prisma.activity.count({ where: { isActive: true, subject: { class: { schoolId } } } }),
     prisma.attendance.count({
-      where: { subject: { class: { schoolId } }, date: { gte: startOfMonth }, status: 'present' },
+      where: { subject: { class: { schoolId } }, date: { gte: startOfMonth }, status: { in: ATTENDED_STATUSES } },
     }),
     prisma.attendance.count({
       where: { subject: { class: { schoolId } }, date: { gte: startOfMonth } },
@@ -227,7 +238,7 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
       include: { author: { select: { id: true, name: true } } },
     }),
     prisma.academicDate.findMany({
-      where: { schoolId, date: { gte: now } },
+      where: { schoolId, date: { gte: pktToday() } },
       orderBy: { date: 'asc' },
       take: 3,
     }),
@@ -319,7 +330,7 @@ export async function createStudent(req: AuthRequest, res: Response): Promise<vo
   const { name, email, password, classId, rollNo, dob, phone, address } = parsed.data;
 
   const targetClass = await prisma.class.findFirst({
-    where: { id: classId, schoolId },
+    where: { id: classId, schoolId, isActive: true },
     include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
   });
   if (!targetClass) {
@@ -427,7 +438,7 @@ export async function updateStudent(req: AuthRequest, res: Response): Promise<vo
 
   if (classId && classId !== existing.studentProfile?.classId) {
     const targetClass = await prisma.class.findFirst({
-      where: { id: classId, schoolId },
+      where: { id: classId, schoolId, isActive: true },
       include: { _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
     });
     if (!targetClass) {
@@ -502,6 +513,7 @@ export async function deleteStudent(req: AuthRequest, res: Response): Promise<vo
   }
 
   await prisma.user.update({ where: { id }, data: { isActive: false } });
+  forgetAccount(id);
 
   await auditLog({
     userId: req.user!.userId,
@@ -518,21 +530,11 @@ const bulkImportSchema = z.object({
   csv: z.string().min(1),
 });
 
-/** Simple comma-split CSV parser — no quoted-field support (fine for demo-scale imports). */
-function parseCsv(csv: string): Record<string, string>[] {
-  const lines = csv.trim().split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length < 2) return [];
-
-  const headers = lines[0].split(',').map((h) => h.trim());
-  return lines.slice(1).map((line) => {
-    const values = line.split(',').map((v) => v.trim());
-    const row: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      row[h] = values[i] ?? '';
-    });
-    return row;
-  });
-}
+const CSV_FIELD_ERRORS: Record<string, string> = {
+  email: 'The email address is not valid',
+  password: 'The password must be at least 8 characters',
+  dob: 'The date of birth must be a real date, like 2015-03-28',
+};
 
 export async function bulkImportStudents(req: AuthRequest, res: Response): Promise<void> {
   const schoolId = requireSchoolId(req, res);
@@ -551,7 +553,7 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
   }
 
   const schoolClasses = await prisma.class.findMany({
-    where: { schoolId },
+    where: { schoolId, isActive: true },
     select: { id: true, maxStudents: true, _count: { select: { studentProfiles: ACTIVE_STUDENTS } } },
   });
   const classCapacity = new Map(
@@ -563,26 +565,40 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
   const usedRollNos = new Set<string>(); // catches duplicates within the same CSV
 
   for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const { name, password, classId, rollNo, dob, phone, address } = row;
-    const email = row.email ? normalizeEmail(row.email) : '';
+    const { values, line, tooManyValues } = rows[i];
+    const email = values.email ? normalizeEmail(values.email) : '';
 
-    if (!name || !email || !password || !classId || !rollNo) {
-      errors.push({ row: i + 2, email: email ?? '', error: 'Missing required field' });
+    if (!values.name || !email || !values.password || !values.classId || !values.rollNo) {
+      errors.push({ row: line, email, error: 'Missing required field' });
       continue;
     }
+    if (tooManyValues) {
+      errors.push({ row: line, email, error: 'Too many values. Put a value that contains a comma in "double quotes"' });
+      continue;
+    }
+    // The same rules as adding one student by hand; an empty cell = not given.
+    const student = createStudentSchema.safeParse(
+      Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''))
+    );
+    if (!student.success) {
+      const field = String(student.error.issues[0].path[0]);
+      errors.push({ row: line, email, error: CSV_FIELD_ERRORS[field] ?? `Invalid ${field}` });
+      continue;
+    }
+    const { name, password, classId, rollNo, dob, phone, address } = student.data;
+
     const capacity = classCapacity.get(classId);
     if (!capacity) {
-      errors.push({ row: i + 2, email, error: 'classId not found in this school' });
+      errors.push({ row: line, email, error: 'classId not found in this school' });
       continue;
     }
     if (capacity.filled >= capacity.max) {
-      errors.push({ row: i + 2, email, error: `Section full (max ${capacity.max} students)` });
+      errors.push({ row: line, email, error: `Section full (max ${capacity.max} students)` });
       continue;
     }
     const rollKey = `${classId}|${rollNo}`;
     if (usedRollNos.has(rollKey) || (await rollNoTaken(classId, rollNo))) {
-      errors.push({ row: i + 2, email, error: `Roll number ${rollNo} is already used in this section` });
+      errors.push({ row: line, email, error: `Roll number ${rollNo} is already used in this section` });
       continue;
     }
 
@@ -602,9 +618,9 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
             create: {
               classId,
               rollNo,
-              dob: dob ? new Date(dob) : undefined,
-              phone: phone || undefined,
-              address: address || undefined,
+              dob: dob ? parseDateOnly(dob)! : undefined,
+              phone,
+              address,
             },
           },
         },
@@ -614,7 +630,7 @@ export async function bulkImportStudents(req: AuthRequest, res: Response): Promi
       usedRollNos.add(rollKey);
     } catch (err) {
       errors.push({
-        row: i + 2,
+        row: line,
         email,
         error: isUniqueConstraintError(err) ? 'Email already in use' : 'Failed to create',
       });
@@ -936,13 +952,21 @@ export async function deleteTeacher(req: AuthRequest, res: Response): Promise<vo
     return;
   }
 
-  await prisma.user.update({ where: { id }, data: { isActive: false } });
+  // Their classes and subjects become free, so the admin sees that they need
+  // someone new and the timetable can assign another teacher.
+  const [, subjects, classes] = await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { isActive: false } }),
+    prisma.subject.updateMany({ where: { teacherId: id }, data: { teacherId: null } }),
+    prisma.class.updateMany({ where: { classTeacherId: id }, data: { classTeacherId: null } }),
+  ]);
+  forgetAccount(id);
 
   await auditLog({
     userId: req.user!.userId,
     action: 'TEACHER_DELETE',
     targetTable: 'User',
     targetId: id,
+    meta: { subjectsFreed: subjects.count, classesFreed: classes.count },
     ip: req.ip,
   });
 
@@ -1268,9 +1292,21 @@ export async function createClass(req: AuthRequest, res: Response): Promise<void
   const { number, section, classTeacherId } = parsed.data;
   const wing = wingForClassNumber(number);
 
-  const newClass = await prisma.class.create({
-    data: { number, section, wing, classTeacherId, schoolId },
-  });
+  if (classTeacherId && !(await findActiveTeacher(schoolId, classTeacherId))) {
+    send(res, 400, undefined, 'Class teacher not found in this school');
+    return;
+  }
+
+  let newClass;
+  try {
+    newClass = await prisma.class.create({ data: { number, section, wing, classTeacherId, schoolId } });
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      send(res, 400, undefined, 'A section with this class number and letter already exists');
+      return;
+    }
+    throw err;
+  }
 
   await auditLog({
     userId: req.user!.userId,
@@ -1326,9 +1362,7 @@ export async function createClassWithSubjects(req: AuthRequest, res: Response): 
   });
 
   if (classTeacherId) {
-    const teacher = await prisma.user.findFirst({
-      where: { id: classTeacherId, schoolId, role: { in: ['teacher', 'coordinator'] } },
-    });
+    const teacher = await findActiveTeacher(schoolId, classTeacherId);
     if (!teacher) {
       send(res, 400, undefined, 'Class teacher not found in this school');
       return;
@@ -1447,12 +1481,26 @@ export async function updateClass(req: AuthRequest, res: Response): Promise<void
     return;
   }
 
+  if (classTeacherId && !(await findActiveTeacher(schoolId, classTeacherId))) {
+    send(res, 400, undefined, 'Class teacher not found in this school');
+    return;
+  }
+
   const wing = number !== undefined ? wingForClassNumber(number) : undefined;
 
-  const updated = await prisma.class.update({
-    where: { id },
-    data: { number, section, wing, classTeacherId, maxStudents },
-  });
+  let updated;
+  try {
+    updated = await prisma.class.update({
+      where: { id },
+      data: { number, section, wing, classTeacherId, maxStudents },
+    });
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      send(res, 400, undefined, 'A section with this class number and letter already exists');
+      return;
+    }
+    throw err;
+  }
 
   await auditLog({
     userId: req.user!.userId,
@@ -1540,12 +1588,49 @@ export async function createClassSubjectTemplate(req: AuthRequest, res: Response
     send(res, 400, undefined, 'Invalid subject data');
     return;
   }
-  const { classNumber, name, creditHours } = parsed.data;
+  const { classNumber, creditHours } = parsed.data;
+  const name = parsed.data.name.trim();
+  if (!name) {
+    send(res, 400, undefined, 'Invalid subject data');
+    return;
+  }
+
+  // The name is unique per class even after a delete, so adding a removed
+  // subject again brings the old one back, with its activities and grades.
+  const sameName = await prisma.classSubjectTemplate.findUnique({
+    where: { schoolId_classNumber_name: { schoolId, classNumber, name } },
+  });
+  if (sameName?.isActive) {
+    send(res, 400, undefined, 'This subject already exists for this class.');
+    return;
+  }
+
+  const sections = await prisma.class.findMany({
+    where: { schoolId, number: classNumber, isActive: true },
+    select: { id: true },
+  });
 
   let template;
   try {
-    template = await prisma.classSubjectTemplate.create({
-      data: { schoolId, classNumber, name: name.trim(), creditHours },
+    template = await prisma.$transaction(async (tx) => {
+      const saved = sameName
+        ? await tx.classSubjectTemplate.update({ where: { id: sameName.id }, data: { isActive: true, creditHours } })
+        : await tx.classSubjectTemplate.create({ data: { schoolId, classNumber, name, creditHours } });
+
+      // Every active section of this class gets the subject, without a teacher yet.
+      for (const section of sections) {
+        const previous = sameName
+          ? await tx.subject.findFirst({
+              where: { templateId: saved.id, classId: section.id },
+              orderBy: { createdAt: 'desc' },
+              select: { id: true },
+            })
+          : null;
+        const data = { name: saved.name, creditHours, teacherId: null };
+        if (previous) await tx.subject.update({ where: { id: previous.id }, data: { ...data, isActive: true } });
+        else await tx.subject.create({ data: { ...data, classId: section.id, templateId: saved.id } });
+      }
+      return saved;
     });
   } catch (err) {
     if (isUniqueConstraintError(err)) {
@@ -1553,23 +1638,6 @@ export async function createClassSubjectTemplate(req: AuthRequest, res: Response
       return;
     }
     throw err;
-  }
-
-  // Cascade — instantiate this subject in every existing active section of
-  // this class number, with no teacher yet.
-  const sections = await prisma.class.findMany({
-    where: { schoolId, number: classNumber, isActive: true },
-  });
-  if (sections.length > 0) {
-    await prisma.subject.createMany({
-      data: sections.map((s) => ({
-        name: template!.name,
-        classId: s.id,
-        creditHours,
-        templateId: template!.id,
-        teacherId: null,
-      })),
-    });
   }
 
   await auditLog({
@@ -1774,8 +1842,8 @@ export async function createSubject(req: AuthRequest, res: Response): Promise<vo
   const { name, classId, teacherId, creditHours } = parsed.data;
 
   const [targetClass, targetTeacher] = await Promise.all([
-    prisma.class.findFirst({ where: { id: classId, schoolId } }),
-    prisma.user.findFirst({ where: { id: teacherId, schoolId, role: { in: ['teacher', 'coordinator'] } } }),
+    prisma.class.findFirst({ where: { id: classId, schoolId, isActive: true } }),
+    findActiveTeacher(schoolId, teacherId),
   ]);
   if (!targetClass) {
     send(res, 400, undefined, 'Class not found in this school');
@@ -1835,16 +1903,14 @@ export async function updateSubject(req: AuthRequest, res: Response): Promise<vo
   const { name, classId, teacherId, creditHours } = parsed.data;
 
   if (classId) {
-    const targetClass = await prisma.class.findFirst({ where: { id: classId, schoolId } });
+    const targetClass = await prisma.class.findFirst({ where: { id: classId, schoolId, isActive: true } });
     if (!targetClass) {
       send(res, 400, undefined, 'Class not found in this school');
       return;
     }
   }
   if (teacherId) {
-    const targetTeacher = await prisma.user.findFirst({
-      where: { id: teacherId, schoolId, role: { in: ['teacher', 'coordinator'] } },
-    });
+    const targetTeacher = await findActiveTeacher(schoolId, teacherId);
     if (!targetTeacher) {
       send(res, 400, undefined, 'Teacher not found in this school');
       return;
@@ -2261,10 +2327,10 @@ export async function getBulkReportCards(req: AuthRequest, res: Response): Promi
   }
 
   const students = await prisma.studentProfile.findMany({
-    where: { classId: cls.id },
-    select: { userId: true },
-    orderBy: { rollNo: 'asc' },
+    where: { classId: cls.id, user: { isActive: true } },
+    select: { userId: true, rollNo: true },
   });
+  students.sort(byRollNo);
 
   const reports = [];
   for (const s of students) {
@@ -2398,6 +2464,8 @@ export async function assignCoordinator(req: AuthRequest, res: Response): Promis
     }),
   ]);
 
+  forgetAccount(id); // the role changed
+
   await auditLog({
     userId: req.user!.userId,
     action: 'ASSIGN_COORDINATOR',
@@ -2483,17 +2551,14 @@ export async function createCoordinator(req: AuthRequest, res: Response): Promis
   }
   const { userId, name, email, password, coordinatorWing } = parsed.data;
 
-  console.log('createCoordinator called', { userId, coordinatorWing, schoolId });
-
   const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } });
 
   try {
     if (userId) {
-      // Promote an existing user. No role filter here — a teacher missing a
-      // TeacherProfile row (or with a role the strict in:['teacher','coordinator']
-      // filter excluded) was the actual cause of the false "Teacher not found".
+      // Promote an existing teacher (never a student or finance officer). A
+      // teacher without a TeacherProfile row gets one below.
       const existing = await prisma.user.findFirst({
-        where: { id: userId, schoolId, isActive: true },
+        where: { id: userId, schoolId, isActive: true, role: { in: ['teacher', 'coordinator'] } },
         include: { teacherProfile: true },
       });
       if (!existing) {
@@ -2513,6 +2578,7 @@ export async function createCoordinator(req: AuthRequest, res: Response): Promis
       }
 
       const user = await prisma.user.update({ where: { id: userId }, data: { role: 'coordinator' } });
+      forgetAccount(userId);
 
       await prisma.notification.create({
         data: {
@@ -2613,6 +2679,8 @@ export async function removeCoordinator(req: AuthRequest, res: Response): Promis
       data: { isCoordinator: false, coordinatorWing: null },
     }),
   ]);
+
+  forgetAccount(existing.id);
 
   await auditLog({
     userId: req.user!.userId,
@@ -2866,6 +2934,8 @@ export async function deactivateFinanceUser(req: AuthRequest, res: Response): Pr
 
   const user = await prisma.user.update({ where: { id: existing.id }, data: { isActive: false } });
 
+  forgetAccount(user.id);
+
   await auditLog({
     userId: req.user!.userId,
     action: 'FINANCE_OFFICER_DEACTIVATED',
@@ -2890,6 +2960,8 @@ export async function reactivateFinanceUser(req: AuthRequest, res: Response): Pr
 
   const user = await prisma.user.update({ where: { id: existing.id }, data: { isActive: true } });
 
+  forgetAccount(user.id);
+
   await auditLog({
     userId: req.user!.userId,
     action: 'FINANCE_OFFICER_REACTIVATED',
@@ -2910,7 +2982,23 @@ export async function getAdminLeaveRequests(req: AuthRequest, res: Response): Pr
   const schoolId = requireSchoolId(req, res);
   if (!schoolId) return;
 
-  const { status, class: classId, from, to } = req.query;
+  const { class: classId } = req.query;
+  const filters = z
+    .object({
+      status: z.enum(['all', 'pending', 'approved', 'rejected']).optional(),
+      from: dateString.optional(),
+      to: dateString.optional(),
+    })
+    .safeParse({
+      status: req.query.status || undefined,
+      from: req.query.from || undefined,
+      to: req.query.to || undefined,
+    });
+  if (!filters.success) {
+    send(res, 400, undefined, 'Invalid filter');
+    return;
+  }
+  const { status, from, to } = filters.data;
 
   let requests;
   try {
@@ -2919,13 +3007,13 @@ export async function getAdminLeaveRequests(req: AuthRequest, res: Response): Pr
     // User in this school has User.schoolId === schoolId).
     requests = await prisma.leaveRequest.findMany({
       where: {
-        status: status && status !== 'all' ? (String(status) as 'pending' | 'approved' | 'rejected') : undefined,
+        status: status === 'all' ? undefined : status,
         requester: {
           schoolId,
           ...(typeof classId === 'string' ? { studentProfile: { classId } } : {}),
         },
-        ...(from ? { startDate: { gte: new Date(String(from)) } } : {}),
-        ...(to ? { endDate: { lte: new Date(String(to)) } } : {}),
+        ...(from ? { startDate: { gte: parseDateOnly(from)! } } : {}),
+        ...(to ? { endDate: { lte: parseDateOnly(to)! } } : {}),
       },
       include: {
         requester: {
@@ -2989,6 +3077,10 @@ export async function reviewAdminLeaveRequest(req: AuthRequest, res: Response): 
   }
 
   const { action, reviewNote } = parsed.data;
+  if (existing.status === action) {
+    send(res, 409, undefined, `This request is already ${action}.`);
+    return;
+  }
 
   const updated = await prisma.leaveRequest.update({
     where: { id: existing.id },
@@ -2997,6 +3089,8 @@ export async function reviewAdminLeaveRequest(req: AuthRequest, res: Response): 
 
   if (action === 'approved') {
     await applyLeaveAttendance(updated);
+  } else if (existing.status === 'approved') {
+    await removeLeaveAttendance(updated);
   }
 
   const notifyIds = [existing.requesterId, existing.reviewedBy].filter(
@@ -3087,7 +3181,7 @@ export async function createConsentForm(req: AuthRequest, res: Response): Promis
       data: parents.map((p) => ({
         userId: p.id,
         type: 'CONSENT_FORM_NEW',
-        message: `New consent form: "${form.title}" — due ${form.dueDate.toLocaleDateString()}.`,
+        message: `New consent form: "${form.title}" — due ${dayRangeLabel(form.dueDate, form.dueDate)}.`,
       })),
     });
   }
@@ -3248,7 +3342,7 @@ async function computeAtRiskList(schoolId: string): Promise<AtRiskResult[]> {
   for (const a of attendanceRecords) {
     const entry = attendanceByStudent.get(a.studentId) ?? { present: 0, total: 0 };
     entry.total += 1;
-    if (a.status === 'present') entry.present += 1;
+    if (didAttend(a.status)) entry.present += 1;
     attendanceByStudent.set(a.studentId, entry);
   }
 
@@ -3351,9 +3445,9 @@ export async function globalSearch(req: AuthRequest, res: Response): Promise<voi
       : [],
     wantTeachers
       ? prisma.user.findMany({
-          where: { schoolId, role: 'teacher', isActive: true, name: { contains: q, mode: 'insensitive' } },
+          where: { schoolId, role: { in: ['teacher', 'coordinator'] }, isActive: true, name: { contains: q, mode: 'insensitive' } },
           take: 5,
-          select: { id: true, name: true, teachingSubjects: { select: { name: true } } },
+          select: { id: true, name: true, teachingSubjects: { where: { isActive: true }, select: { name: true } } },
         })
       : [],
     wantClasses
@@ -3604,7 +3698,7 @@ export async function reviewStaffLeave(req: AuthRequest, res: Response): Promise
       data: {
         userId: existing.teacherId,
         type: 'TEACHER_LEAVE_REVIEWED',
-        message: `Your leave request (${new Date(existing.fromDate).toLocaleDateString()} – ${new Date(existing.toDate).toLocaleDateString()}) was ${action} by the school admin.`,
+        message: `Your leave request (${dayRangeLabel(existing.fromDate, existing.toDate)}) was ${action} by the school admin.`,
       },
     });
   } catch (err) {
@@ -4077,13 +4171,17 @@ export async function autoGenerateTimetable(req: AuthRequest, res: Response): Pr
   });
 }
 
-const confirmAutoGenerateSlotSchema = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
-  startTime: z.string().min(1),
-  endTime: z.string().min(1),
-  subjectId: z.string().min(1),
-  teacherId: z.string().min(1).nullable().optional(),
-});
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+const confirmAutoGenerateSlotSchema = z
+  .object({
+    dayOfWeek: z.number().int().min(0).max(6),
+    startTime: clockTime,
+    endTime: clockTime,
+    subjectId: z.string().min(1),
+    teacherId: z.string().min(1).nullable().optional(),
+  })
+  .refine((slot) => slot.startTime < slot.endTime);
 
 const confirmAutoGenerateSchema = z.object({
   classId: z.string().min(1),
@@ -4132,6 +4230,15 @@ export async function confirmAutoGenerateTimetable(req: AuthRequest, res: Respon
     }
   }
 
+  const newTeacherIds = [...new Set(newlyAssigned.values())];
+  const validTeachers = await prisma.user.count({
+    where: { id: { in: newTeacherIds }, schoolId, isActive: true, role: { in: ['teacher', 'coordinator'] } },
+  });
+  if (validTeachers !== newTeacherIds.length) {
+    send(res, 400, undefined, 'One or more teachers in this preview are no longer available — please regenerate.');
+    return;
+  }
+
   await prisma.$transaction([
     prisma.timetableSlot.deleteMany({ where: { classId } }),
     ...slots.map((s) =>
@@ -4169,7 +4276,7 @@ export async function confirmAutoGenerateTimetable(req: AuthRequest, res: Respon
       ...newlyAssigned.values(),
     ]),
   ];
-  const studentProfiles = await prisma.studentProfile.findMany({ where: { classId }, select: { userId: true } });
+  const studentProfiles = await prisma.studentProfile.findMany({ where: { classId, user: { isActive: true } }, select: { userId: true } });
 
   const notifications = [
     ...teacherIds.map((teacherId) => ({

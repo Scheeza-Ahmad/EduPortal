@@ -17,6 +17,11 @@ export function pktTodayKey(at: Date = new Date()): string {
   return dateKeyFormatter.format(at);
 }
 
+/** The current month in Pakistan as "YYYY-MM", or the month of `at`. */
+export function pktMonthKey(at: Date = new Date()): string {
+  return pktTodayKey(at).slice(0, 7);
+}
+
 /**
  * An ISO timestamp from the API in the form a `<input type="datetime-local">`
  * expects ("YYYY-MM-DDTHH:mm"), in the browser's local time. Slicing the ISO

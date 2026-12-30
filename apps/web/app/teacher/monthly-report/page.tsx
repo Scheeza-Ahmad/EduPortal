@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
+import { pktMonthKey } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,11 +33,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return axiosErr.response?.data?.error ?? fallback;
 }
 
-function defaultMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
 function monthYearLabel(monthYear: string): string {
   const [y, m] = monthYear.split('-').map(Number);
   if (!y || !m) return monthYear;
@@ -44,7 +40,7 @@ function monthYearLabel(monthYear: string): string {
 }
 
 export default function TeacherMonthlyReportPage() {
-  const [monthYear, setMonthYear] = useState(defaultMonthYear());
+  const [monthYear, setMonthYear] = useState(pktMonthKey());
   const [stats, setStats] = useState<Stats | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [form, setForm] = useState({
@@ -80,7 +76,8 @@ export default function TeacherMonthlyReportPage() {
       .finally(() => setLoading(false));
   }, [monthYear]);
 
-  const isLocked = report && report.status !== 'draft';
+  // A report the coordinator sent back can be changed and submitted again.
+  const isLocked = report && !['draft', 'rejected'].includes(report.status);
 
   async function handleSaveDraft(e: FormEvent) {
     e.preventDefault();
@@ -125,7 +122,7 @@ export default function TeacherMonthlyReportPage() {
         <h1 className="text-xl font-semibold">Monthly Report — {monthYearLabel(monthYear)}</h1>
         <div className="space-y-2">
           <Label>Month</Label>
-          <Input value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 
@@ -170,6 +167,9 @@ export default function TeacherMonthlyReportPage() {
                   <span className="text-muted-foreground">Status:</span>
                   <Badge variant="outline">{report.status}</Badge>
                 </div>
+                {report.status === 'rejected' && (
+                  <p className="mt-2">Your coordinator sent this report back. Change it and submit it again.</p>
+                )}
                 {report.coordinatorComment && (
                   <p className="mt-2 text-muted-foreground">Coordinator comment: {report.coordinatorComment}</p>
                 )}

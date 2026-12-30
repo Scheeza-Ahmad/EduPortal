@@ -20,7 +20,7 @@ import coordinatorRoutes from './routes/coordinator';
 import uploadRoutes from './routes/upload';
 import notificationRoutes from './routes/notifications';
 import { globalLimiter } from './middleware/rateLimits';
-import { errorHandler } from './middleware/errorHandler';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { startJobs } from './jobs';
 import { decimalJsonReplacer } from './utils/money';
 
@@ -44,7 +44,7 @@ app.use(
   })
 );
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // a student list pasted as CSV can pass the default 100 KB
 // Money columns are DECIMAL; send them to the web app as numbers.
 app.set('json replacer', decimalJsonReplacer);
 
@@ -71,6 +71,7 @@ app.use('/api/coordinator', coordinatorRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/upload', uploadRoutes);
 
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 app.listen(PORT, () => {

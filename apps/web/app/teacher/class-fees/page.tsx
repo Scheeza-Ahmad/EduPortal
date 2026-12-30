@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { pktMonthKey } from '@/lib/dates';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,13 +45,8 @@ function money(n: number): string {
   return `PKR ${n.toLocaleString()}`;
 }
 
-function defaultMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
 export default function TeacherClassFeesPage() {
-  const [monthYear, setMonthYear] = useState(defaultMonthYear());
+  const [monthYear, setMonthYear] = useState(pktMonthKey());
   const [fees, setFees] = useState<FeeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +111,7 @@ export default function TeacherClassFeesPage() {
         <h1 className="text-xl font-semibold">Class Fees</h1>
         <div className="space-y-2">
           <Label>Month/Year</Label>
-          <Input value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 

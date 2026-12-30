@@ -111,6 +111,12 @@ async function findUserByEmail(email: string) {
   return prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
 }
 
+async function schoolIsClosed(schoolId: string | null): Promise<boolean> {
+  if (!schoolId) return false; // super admin
+  const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { isActive: true } });
+  return school?.isActive === false;
+}
+
 function publicUser(user: { id: string; name: string; role: string; schoolId: string | null; mustChangePassword: boolean }) {
   return {
     id: user.id,
@@ -184,6 +190,12 @@ export async function login(req: Request, res: Response): Promise<void> {
     // req.ip is the real client IP once `trust proxy` is set (see index.ts).
     recordFailedLogin(req.ip ?? 'unknown', email);
     send(res, 401, undefined, 'Invalid credentials');
+    return;
+  }
+
+  // Said only after the right password, so it reveals nothing to a stranger.
+  if (await schoolIsClosed(user.schoolId)) {
+    send(res, 403, undefined, "Your school's portal is closed. Please contact the EduPortal administrator.");
     return;
   }
 
@@ -315,7 +327,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   }
 
   const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || (await schoolIsClosed(user.schoolId))) {
     send(res, 401, undefined, 'User no longer active');
     return;
   }

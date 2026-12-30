@@ -23,7 +23,7 @@ export function startReportSubmissionReminder(): void {
       const teachers = await prisma.user.findMany({
         where: {
           role: 'teacher',
-          isActive: true,
+          isActive: true, school: { isActive: true },
           teacherReports: { none: { monthYear } },
         },
         include: { teacherProfile: true },
@@ -59,7 +59,7 @@ export function startReportSubmissionReminder(): void {
       // Notify each wing coordinator with the count of their own wing's
       // non-submitters.
       const coordinators = await prisma.user.findMany({
-        where: { role: 'coordinator', isActive: true },
+        where: { role: 'coordinator', isActive: true, school: { isActive: true } },
         include: { teacherProfile: true },
       });
 

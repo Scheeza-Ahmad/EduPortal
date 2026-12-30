@@ -101,12 +101,18 @@ export default function FinanceReportsPage() {
       .catch(() => setSchoolName(''));
   }, []);
 
+  // The month typed in already has a report that was sent to the school admin.
+  const submittedReport = reports.find((r) => r.monthYear === monthYear && r.status !== 'draft');
+
   async function handleGenerate(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
     setGenerating(true);
     try {
-      await api.post('/api/finance/reports/generate', { monthYear });
+      await api.post('/api/finance/reports/generate', {
+        monthYear,
+        replaceSubmitted: Boolean(submittedReport),
+      });
       setDialogOpen(false);
       setMonthYear('');
       await loadReports();
@@ -122,8 +128,8 @@ export default function FinanceReportsPage() {
     try {
       await api.patch(`/api/finance/reports/${report.id}/submit`);
       await loadReports();
-    } catch {
-      setError('Failed to submit report.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to submit report.'));
     } finally {
       setSubmittingId(null);
     }
@@ -252,23 +258,31 @@ export default function FinanceReportsPage() {
             <div className="space-y-2">
               <Label>Month/Year</Label>
               <Input
+                type="month"
                 required
-                placeholder="2024-09"
+                placeholder="2026-09"
                 value={monthYear}
                 onChange={(e) => setMonthYear(e.target.value)}
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Regenerating an existing month&apos;s report recalculates it as a fresh draft.
-            </p>
+            {submittedReport ? (
+              <p className="text-sm text-destructive">
+                The report for {monthYear} is already {submittedReport.status}. Replacing it recalculates the figures
+                and makes it a draft again, so you will need to submit it once more.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                A draft for the same month is recalculated with today&apos;s figures.
+              </p>
+            )}
             {formError && (
               <p className="text-sm text-destructive" role="alert">
                 {formError}
               </p>
             )}
             <DialogFooter>
-              <Button type="submit" disabled={generating}>
-                {generating ? 'Generating...' : 'Generate'}
+              <Button type="submit" variant={submittedReport ? 'destructive' : 'default'} disabled={generating}>
+                {generating ? 'Generating...' : submittedReport ? 'Replace report' : 'Generate'}
               </Button>
             </DialogFooter>
           </form>

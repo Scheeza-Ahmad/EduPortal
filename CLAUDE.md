@@ -126,7 +126,7 @@ Current work: the audit fix phases in phases.txt, one at a time, each
 tested before the next.
 
 - [x] Fix Phases 1–6 — auth, data integrity, money, sessions, backups/uploads, frontend bugs
-- [x] Seven bugs from the full test (see phases.txt)
+- [x] Seven bugs from the full test, then the small bugs (see phases.txt)
 - [ ] Fix Phases 7–9 — design foundation, page redesign, transitions
 - [ ] Fix Phase 10 — tests, CI, migration baseline, docs
 
@@ -221,7 +221,9 @@ Full list: `apps/api/src/routes/*.ts`. Main groups:
 
 2. Every protected request:
    → Authorization: Bearer <accessToken>
-   → verifyToken middleware decodes → sets req.user
+   → verifyToken middleware decodes → sets req.user; 401 if the user or
+     school is inactive or the role changed (utils/accountStatus.ts, 30s
+     memory — code that changes an account calls forgetAccount)
    → requireRole middleware checks req.user.role
 
 3. Token expired (401):
@@ -297,6 +299,8 @@ jobs are listed in jobs/registry.ts.
   `utils/money.ts`; Decimals are sent to the web as numbers
 - Late fine / overdue: never read from the row for an unpaid fee — always
   through `utils/fees.ts`, which works them out from today's date
+- Months: "YYYY-MM" checked with `monthKey` (api `utils/time.ts`)
+- Attendance rates: present, late and half day count (`utils/attendance.ts`)
 - Charts: use `components/recharts.tsx`; never wrap single recharts pieces
 - Emails: every value put into HTML goes through `escapeHtml` /
   the `emailTemplate.ts` helpers
@@ -334,7 +338,7 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
       finance, student)
 - [x] Full audit done; fixes running in phases (phases.txt)
 - [x] Fix Phases 1–6 merged to main
-- [x] Seven bugs from the full test fixed
+- [x] Seven bugs from the full test fixed, and the small bugs after them
 - [ ] Fix Phase 7 — design foundation (next)
 
 ---

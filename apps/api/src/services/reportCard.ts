@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma';
+import { didAttend } from '../utils/attendance';
 
 export function calculateGrade(percentage: number): string {
   if (percentage >= 90) return 'A+';
@@ -110,7 +111,7 @@ export async function buildReportCard(schoolId: string, studentUserId: string): 
       : 0;
 
   const totalDays = attendanceRecords.length;
-  const presentDays = attendanceRecords.filter((a) => a.status === 'present').length;
+  const presentDays = attendanceRecords.filter((a) => didAttend(a.status)).length;
 
   return {
     student: {

@@ -8,7 +8,7 @@ export function startPerformanceSnapshot(): void {
   schedulePkt('0 17 * * 5', async () => {
     try {
       const teachers = await prisma.user.findMany({
-        where: { role: 'teacher', isActive: true },
+        where: { role: 'teacher', isActive: true, school: { isActive: true } },
         include: { teachingSubjects: { where: { isActive: true } } },
       });
 

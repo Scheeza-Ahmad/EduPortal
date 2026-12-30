@@ -1,7 +1,9 @@
 import { Response } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma, ReportStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
+import { dayRangeLabel, MONTH_ERROR, monthKey, pktMonthKey, pktMonthRange } from '../utils/time';
+import { didAttend } from '../utils/attendance';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -43,18 +45,6 @@ async function requireWingContext(req: AuthRequest, res: Response): Promise<Wing
 
   const wing = profile.coordinatorWing as WingValue;
   return { schoolId, wing, wingLabel: wingLabelFor(wing) };
-}
-
-function monthRange(monthYear: string): { start: Date; end: Date } {
-  const [y, m] = monthYear.split('-').map(Number);
-  const start = new Date(y, (m || 1) - 1, 1);
-  const end = new Date(y, m || 1, 1);
-  return { start, end };
-}
-
-function currentMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
 async function getWingClasses(schoolId: string, wing: WingValue) {
@@ -111,7 +101,7 @@ interface TeacherForActivity {
 
 /** Shared by the dashboard, teachers list, and teacher detail endpoints. */
 async function computeTeacherActivity(teachers: TeacherForActivity[]): Promise<TeacherActivitySummary[]> {
-  const { start, end } = monthRange(currentMonthYear());
+  const { start, end } = pktMonthRange(pktMonthKey());
   const teacherIds = teachers.map((t) => t.id);
   if (teacherIds.length === 0) return [];
 
@@ -127,7 +117,7 @@ async function computeTeacherActivity(teachers: TeacherForActivity[]): Promise<T
       _max: { createdAt: true },
     }),
     prisma.monthlyReport.findMany({
-      where: { teacherId: { in: teacherIds }, monthYear: currentMonthYear() },
+      where: { teacherId: { in: teacherIds }, monthYear: pktMonthKey() },
       select: { teacherId: true, status: true },
     }),
   ]);
@@ -200,7 +190,7 @@ async function computeAtRiskStudents(
   for (const a of attendanceRecords) {
     const entry = attendanceByStudent.get(a.studentId) ?? { present: 0, total: 0 };
     entry.total += 1;
-    if (a.status === 'present') entry.present += 1;
+    if (didAttend(a.status)) entry.present += 1;
     attendanceByStudent.set(a.studentId, entry);
   }
 
@@ -259,7 +249,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   const teachers = await getWingTeachers(schoolId, wing);
   const teacherIds = teachers.map((t) => t.id);
 
-  const { start, end } = monthRange(currentMonthYear());
+  const { start, end } = pktMonthRange(pktMonthKey());
 
   const [totalStudents, activitiesThisMonth, activitiesDue, teacherActivity, atRiskResult, pendingReports, recentReports] =
     await Promise.all([
@@ -282,7 +272,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       computeAtRiskStudents(classIds),
       teacherIds.length
         ? prisma.monthlyReport.count({
-            where: { teacherId: { in: teacherIds }, monthYear: currentMonthYear(), status: 'submitted' },
+            where: { teacherId: { in: teacherIds }, monthYear: pktMonthKey(), status: 'submitted' },
           })
         : 0,
       teacherIds.length
@@ -327,7 +317,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   const attendanceRate =
     attendanceRecords.length > 0
       ? Math.round(
-          (attendanceRecords.filter((a) => a.status === 'present').length / attendanceRecords.length) * 100
+          (attendanceRecords.filter((a) => didAttend(a.status)).length / attendanceRecords.length) * 100
         )
       : 0;
 
@@ -348,7 +338,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
     for (const a of attendanceRecords) {
       const entry = bucket.get(a.subject.classId) ?? { present: 0, total: 0 };
       entry.total += 1;
-      if (a.status === 'present') entry.present += 1;
+      if (didAttend(a.status)) entry.present += 1;
       bucket.set(a.subject.classId, entry);
     }
     for (const c of classes) {
@@ -392,7 +382,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       });
       const rate =
         records.length > 0
-          ? Math.round((records.filter((a) => a.status === 'present').length / records.length) * 100)
+          ? Math.round((records.filter((a) => didAttend(a.status)).length / records.length) * 100)
           : 0;
       attendanceTrend.push({ weekLabel: `Week ${4 - i}`, attendanceRate: rate });
     }
@@ -476,7 +466,7 @@ export async function getTeacherDetail(req: AuthRequest, res: Response): Promise
     prisma.attendance.findMany({
       where: {
         subject: { teacherId: teacher.id },
-        date: { gte: monthRange(currentMonthYear()).start, lt: monthRange(currentMonthYear()).end },
+        date: { gte: pktMonthRange(pktMonthKey()).start, lt: pktMonthRange(pktMonthKey()).end },
       },
       select: { status: true },
     }),
@@ -487,7 +477,7 @@ export async function getTeacherDetail(req: AuthRequest, res: Response): Promise
   const attendanceRate =
     attendanceLastMonth.length > 0
       ? Math.round(
-          (attendanceLastMonth.filter((a) => a.status === 'present').length / attendanceLastMonth.length) * 100
+          (attendanceLastMonth.filter((a) => didAttend(a.status)).length / attendanceLastMonth.length) * 100
         )
       : 0;
 
@@ -556,14 +546,19 @@ export async function getMonthlyReports(req: AuthRequest, res: Response): Promis
 
   const teachers = await getWingTeachers(ctx.schoolId, ctx.wing);
   const teacherIds = teachers.map((t) => t.id);
-  const { monthYear, status } = req.query;
+  const { monthYear } = req.query;
+  const status = z.nativeEnum(ReportStatus).optional().safeParse(req.query.status || undefined);
+  if (!status.success) {
+    send(res, 400, undefined, 'Invalid filter');
+    return;
+  }
 
   const reports = teacherIds.length
     ? await prisma.monthlyReport.findMany({
         where: {
           teacherId: { in: teacherIds },
           ...(monthYear ? { monthYear: String(monthYear) } : {}),
-          ...(status ? { status: String(status) as never } : {}),
+          ...(status.data ? { status: status.data } : {}),
         },
         include: { teacher: { select: { name: true, email: true } } },
         orderBy: { updatedAt: 'desc' },
@@ -837,7 +832,7 @@ async function buildWingSummary(schoolId: string, wing: WingValue, monthYear: st
   const activity = await computeTeacherActivity(teachers);
   const { atRisk } = await computeAtRiskStudents(classIds);
 
-  const { start, end } = monthRange(monthYear);
+  const { start, end } = pktMonthRange(monthYear);
   const attendanceRecords = classIds.length
     ? await prisma.attendance.findMany({
         where: { subject: { classId: { in: classIds } }, date: { gte: start, lt: end } },
@@ -847,7 +842,7 @@ async function buildWingSummary(schoolId: string, wing: WingValue, monthYear: st
   const attendanceRate =
     attendanceRecords.length > 0
       ? Math.round(
-          (attendanceRecords.filter((a) => a.status === 'present').length / attendanceRecords.length) * 100
+          (attendanceRecords.filter((a) => didAttend(a.status)).length / attendanceRecords.length) * 100
         )
       : 0;
 
@@ -892,6 +887,10 @@ export async function getWingReport(req: AuthRequest, res: Response): Promise<vo
   if (!ctx) return;
 
   const { monthYear } = req.params;
+  if (!monthKey.safeParse(monthYear).success) {
+    send(res, 400, undefined, MONTH_ERROR);
+    return;
+  }
   const [summary, existing] = await Promise.all([
     buildWingSummary(ctx.schoolId, ctx.wing, monthYear),
     prisma.wingReport.findUnique({
@@ -903,7 +902,7 @@ export async function getWingReport(req: AuthRequest, res: Response): Promise<vo
 }
 
 const submitWingReportSchema = z.object({
-  monthYear: z.string().min(1).max(20),
+  monthYear: monthKey,
   notes: z.string().max(2000).optional(),
 });
 
@@ -914,7 +913,7 @@ export async function submitWingReport(req: AuthRequest, res: Response): Promise
 
   const parsed = submitWingReportSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'monthYear is required');
+    send(res, 400, undefined, MONTH_ERROR);
     return;
   }
   const { monthYear, notes } = parsed.data;
@@ -1042,7 +1041,7 @@ export async function reviewTeacherLeave(req: AuthRequest, res: Response): Promi
       data: {
         userId: existing.teacherId,
         type: 'TEACHER_LEAVE_REVIEWED',
-        message: `Your leave request (${new Date(existing.fromDate).toLocaleDateString()} – ${new Date(existing.toDate).toLocaleDateString()}) was ${action} by your coordinator.`,
+        message: `Your leave request (${dayRangeLabel(existing.fromDate, existing.toDate)}) was ${action} by your coordinator.`,
       },
     });
     if (action === 'approved') {

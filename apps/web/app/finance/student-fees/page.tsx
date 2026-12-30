@@ -298,7 +298,7 @@ export default function StudentFeesPage() {
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-2">
           <Label>Month/Year</Label>
-          <Input placeholder="2024-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
+          <Input type="month" placeholder="2026-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label>Status</Label>

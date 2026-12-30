@@ -542,8 +542,42 @@ Status: DONE + TESTED (2026-12-30) — branch fix/seven-bugs.
   Tests: 101 API checks, all 6 roles in the browser (60 pages, no
   errors), late payment / leave / attachment / bell by clicking.
 
-  Known, still open: 5 addresses answer 500 instead of 404 for an id
-  that doesn't exist; 26 pages are wider than a phone screen (Phase 7).
+  Known, still open: 26 pages are wider than a phone screen (Phase 7).
+
+----------------------------------------------------------------
+SMALL BUGS (between Fix Phase 6 and 7)
+Status: DONE + TESTED (2026-12-30) — branch fix/small-bugs.
+        No database change needed.
+----------------------------------------------------------------
+
+  Access: a closed school, a deactivated user or a changed role loses
+    access at once (api utils/accountStatus.ts; anything that changes an
+    account must call forgetAccount). Login says the portal is closed.
+    Only a teacher can be made coordinator. Deleting a teacher frees
+    their classes and subjects.
+  Teaching: a new activity notifies the class once; the student is told
+    about a grade; badges are not given twice for the same work; an
+    announcement arrives once and only to its audience; deleted
+    activities stay hidden; roll numbers sort 1, 2, 10.
+  Leave: rejecting an approved leave removes its attendance marks; a
+    teacher can't undo the school admin's decision.
+  Attendance: late and half day count as attended in every percentage;
+    absent and leave do not (utils/attendance.ts).
+  Reports: a submitted monthly report is locked until the coordinator
+    sends it back; a submitted finance report is only replaced after a
+    confirmation. Months must be YYYY-MM and use a month picker.
+  Setup: CSV import reads "quoted, values" and explains each bad row; a
+    deleted subject can be added again; deleted students get no fees;
+    today's calendar event shows on the dashboard.
+  Errors: unknown address or id = 404, unreadable request = 400, too
+    large = 413. Closed schools get no automatic emails.
+  Libraries: npm audit fix (no major versions) + express 4.22.3.
+
+  Tests: 170 new API checks, 101 from last time, 1406 permission checks,
+  the new screens by clicking, all pages of all 6 roles.
+
+  Still open: Next.js, zod, resend and node-cron need major upgrades to
+  clear the remaining npm audit warnings (Fix Phase 10).
 
 ----------------------------------------------------------------
 FIX PHASE 7 — DESIGN FOUNDATION ("school register" direction)

@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { ATTENDED_STATUSES } from '../utils/attendance';
 import { pktMonthStart } from '../utils/time';
 import { sendEmail } from '../utils/mailer';
 import { escapeHtml } from '../utils/emailTemplate';
@@ -9,7 +10,7 @@ export function startWeeklyDigest(): void {
   schedulePkt('0 8 * * 1', async () => {
     try {
       const students = await prisma.user.findMany({
-        where: { role: 'student', isActive: true },
+        where: { role: 'student', isActive: true, school: { isActive: true } },
         include: { studentProfile: true },
       });
 
@@ -39,7 +40,7 @@ export function startWeeklyDigest(): void {
               },
             }),
             prisma.attendance.count({
-              where: { studentId: student.id, date: { gte: startOfMonth }, status: 'present' },
+              where: { studentId: student.id, date: { gte: startOfMonth }, status: { in: ATTENDED_STATUSES } },
             }),
             prisma.attendance.count({
               where: { studentId: student.id, date: { gte: startOfMonth } },

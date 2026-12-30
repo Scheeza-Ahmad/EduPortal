@@ -204,8 +204,9 @@ export default function FeeStructurePage() {
               <div className="space-y-2">
                 <Label>Month/Year</Label>
                 <Input
+                  type="month"
                   required
-                  placeholder="2024-09"
+                  placeholder="2026-09"
                   value={form.monthYear}
                   onChange={(e) => setForm((f) => ({ ...f, monthYear: e.target.value }))}
                 />

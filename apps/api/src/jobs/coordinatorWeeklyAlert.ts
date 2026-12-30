@@ -12,7 +12,7 @@ export function startCoordinatorWeeklyAlert(): void {
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
       const coordinators = await prisma.user.findMany({
-        where: { role: 'coordinator', isActive: true },
+        where: { role: 'coordinator', isActive: true, school: { isActive: true } },
         include: { teacherProfile: true },
       });
 

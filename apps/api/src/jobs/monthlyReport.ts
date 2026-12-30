@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { ATTENDED_STATUSES } from '../utils/attendance';
 import { sendEmail } from '../utils/mailer';
 import { emailLayout, emailList, emailSection, emailStat } from '../utils/emailTemplate';
 
@@ -38,7 +39,7 @@ export function startMonthlyReport(): void {
         prisma.submission.count({ where: { submittedAt: { gte: periodStart, lt: periodEnd } } }),
         prisma.attendance.count({ where: { date: { gte: periodStart, lt: periodEnd } } }),
         prisma.attendance.count({
-          where: { date: { gte: periodStart, lt: periodEnd }, status: 'present' },
+          where: { date: { gte: periodStart, lt: periodEnd }, status: { in: ATTENDED_STATUSES } },
         }),
         prisma.school.findMany({ where: { isActive: true }, select: { id: true, name: true } }),
       ]);

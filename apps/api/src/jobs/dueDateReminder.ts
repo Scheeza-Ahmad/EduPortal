@@ -14,6 +14,7 @@ async function notifyForWindow(windowStart: Date, windowEnd: Date, tierLabel: st
       isDraft: false,
       isActive: true,
       isLocked: false,
+      subject: { class: { school: { isActive: true } } },
     },
     include: { subject: { select: { classId: true, name: true } } },
   });
@@ -24,6 +25,7 @@ async function notifyForWindow(windowStart: Date, windowEnd: Date, tierLabel: st
     const students = await prisma.studentProfile.findMany({
       where: {
         classId: activity.subject.classId,
+        user: { isActive: true },
         submissions: { none: { activityId: activity.id } },
       },
       select: { userId: true },

@@ -14,7 +14,7 @@ export function startInactiveTeacherAlert(): void {
       const teachers = await prisma.user.findMany({
         where: {
           role: 'teacher',
-          isActive: true,
+          isActive: true, school: { isActive: true },
           activities: { none: { createdAt: { gte: twoWeeksAgo } } },
         },
         include: { school: true },

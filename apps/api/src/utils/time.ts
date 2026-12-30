@@ -73,6 +73,22 @@ export function dayRangeLabel(from: Date, to: Date): string {
   return a === b ? a : `${a} to ${b}`;
 }
 
+/** Zod: a month as "YYYY-MM". */
+export const monthKey = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, { message: 'Invalid month' });
+
+export const MONTH_ERROR = 'Enter the month as YYYY-MM, for example 2026-09.';
+
+/** The month containing `at` in PKT, as "YYYY-MM". */
+export function pktMonthKey(at: Date = new Date()): string {
+  return pktDateKey(at).slice(0, 7);
+}
+
+/** First moment (PKT) of a "YYYY-MM" month, and of the month after it. */
+export function pktMonthRange(key: string): { start: Date; end: Date } {
+  const start = new Date(`${key}-01T00:00:00${PKT_OFFSET}`);
+  return { start, end: pktMonthStart(start, 1) };
+}
+
 /** Lowercase weekday name in PKT: "monday" … "sunday". */
 export function pktWeekday(at: Date = new Date()): string {
   return weekdayFormatter.format(at).toLowerCase();

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
+import { pktMonthKey } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,13 +36,8 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return axiosErr.response?.data?.error ?? fallback;
 }
 
-function defaultMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
 export default function CoordinatorWingReportPage() {
-  const [monthYear, setMonthYear] = useState(defaultMonthYear());
+  const [monthYear, setMonthYear] = useState(pktMonthKey());
   const [summary, setSummary] = useState<WingSummary | null>(null);
   const [existing, setExisting] = useState<ExistingReport | null>(null);
   const [notes, setNotes] = useState('');
@@ -92,7 +88,7 @@ export default function CoordinatorWingReportPage() {
         <h1 className="text-xl font-semibold">Wing Monthly Report</h1>
         <div className="space-y-2">
           <Label>Month/Year</Label>
-          <Input value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 

@@ -3,12 +3,13 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
 import { addDays, dateString, dayRangeLabel, parseDateOnly, pktDayStart, pktMonthStart, pktWeekStart } from '../utils/time';
+import { ATTENDED_STATUSES, didAttend } from '../utils/attendance';
 import { getLateRule, withCurrentFee } from '../utils/fees';
 import { fileLink, fileLinkErrorOr } from '../utils/fileLink';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
-import { checkPerfectWeek, checkStreak30, checkStreak7, checkTopOfClass } from '../jobs/badgeAward';
+import { checkPerfectWeek, checkStreak30, checkStreak7 } from '../jobs/badgeAward';
 import { buildReportCard } from '../services/reportCard';
 
 // ---------------------------------------------------------------
@@ -76,7 +77,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
         },
       }),
       prisma.attendance.count({
-        where: { studentId: userId, date: { gte: startOfMonth }, status: 'present' },
+        where: { studentId: userId, date: { gte: startOfMonth }, status: { in: ATTENDED_STATUSES } },
       }),
       prisma.attendance.count({ where: { studentId: userId, date: { gte: startOfMonth } } }),
       prisma.badge.findMany({ where: { studentId: profile.id }, orderBy: { awardedAt: 'desc' } }),
@@ -323,7 +324,6 @@ export async function submitActivity(req: AuthRequest, res: Response): Promise<v
       checkStreak7(profile.id),
       checkStreak30(profile.id),
       checkPerfectWeek(userId, profile.id),
-      checkTopOfClass(activityId, profile.id),
     ]);
   } catch (err) {
     console.warn('[submitActivity] Badge check failed:', err);
@@ -439,11 +439,11 @@ export async function getAttendance(req: AuthRequest, res: Response): Promise<vo
       absent,
       late,
       total,
-      percentage: total > 0 ? Math.round((present / total) * 1000) / 10 : 0,
+      percentage: total > 0 ? Math.round((records.filter((r) => didAttend(r.status)).length / total) * 1000) / 10 : 0,
     };
   });
 
-  const totalPresent = monthRecords.filter((r) => r.status === 'present').length;
+  const totalPresent = monthRecords.filter((r) => didAttend(r.status)).length;
   const overallPercentage =
     monthRecords.length > 0 ? Math.round((totalPresent / monthRecords.length) * 1000) / 10 : 0;
 

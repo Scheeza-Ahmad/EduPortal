@@ -2,7 +2,18 @@ import { Response } from 'express';
 import { Prisma, FeeStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart } from '../utils/time';
+import {
+  addDays,
+  dateString,
+  MONTH_ERROR,
+  monthKey,
+  parseDateOnly,
+  pktDateKey,
+  pktDayStart,
+  pktMonthKey,
+  pktMonthStart,
+  SCHOOL_TIMEZONE,
+} from '../utils/time';
 import { addMoney, money, percentOf, subtractMoney, toPaisa, fromPaisa } from '../utils/money';
 import { currentFee, daysLate, feeStatus, getLateRule, LateRule, withCurrentFee } from '../utils/fees';
 import { send } from '../utils/response';
@@ -287,7 +298,7 @@ export async function getFeeStructure(req: AuthRequest, res: Response): Promise<
 
 const createFeeStructureSchema = z.object({
   classNumber: z.number().int().min(1).max(10),
-  monthYear: z.string().min(1).max(20), // e.g. "2024-09"
+  monthYear: monthKey,
   baseFee: z.number().min(0).max(MAX_MONEY),
   dueDate: z.coerce.date(),
 });
@@ -299,7 +310,8 @@ export async function createFeeStructure(req: AuthRequest, res: Response): Promi
 
   const parsed = createFeeStructureSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Invalid fee structure data');
+    const badMonth = parsed.error.issues.some((i) => i.path[0] === 'monthYear');
+    send(res, 400, undefined, badMonth ? MONTH_ERROR : 'Invalid fee structure data');
     return;
   }
   const { classNumber, monthYear, baseFee, dueDate } = parsed.data;
@@ -309,10 +321,10 @@ export async function createFeeStructure(req: AuthRequest, res: Response): Promi
       data: { schoolId, classNumber, monthYear, baseFee, dueDate },
     });
 
-    // Auto-generate a StudentFee for every student currently in this class
+    // Auto-generate a StudentFee for every active student in this class
     // number (any section), across the whole school.
     const students = await prisma.studentProfile.findMany({
-      where: { class: { schoolId, number: classNumber } },
+      where: { class: { schoolId, number: classNumber }, user: { isActive: true } },
       select: { userId: true },
     });
 
@@ -371,7 +383,7 @@ export async function syncFeeStructure(req: AuthRequest, res: Response): Promise
 
   const [studentsInClass, existingFees] = await Promise.all([
     prisma.studentProfile.findMany({
-      where: { class: { schoolId, number: structure.classNumber } },
+      where: { class: { schoolId, number: structure.classNumber }, user: { isActive: true } },
       select: { userId: true },
     }),
     prisma.studentFee.findMany({
@@ -911,8 +923,8 @@ export async function getFinanceStats(req: AuthRequest, res: Response): Promise<
   if (!schoolId) return;
 
   const monthYear = String(req.query.monthYear ?? '');
-  if (!monthYear) {
-    send(res, 400, undefined, 'monthYear query param is required');
+  if (!monthKey.safeParse(monthYear).success) {
+    send(res, 400, undefined, MONTH_ERROR);
     return;
   }
 
@@ -921,13 +933,12 @@ export async function getFinanceStats(req: AuthRequest, res: Response): Promise<
 }
 
 function lastNMonths(n: number): { monthYear: string; monthLabel: string }[] {
-  const now = new Date();
   const months: { monthYear: string; monthLabel: string }[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const start = pktMonthStart(new Date(), -i);
     months.push({
-      monthYear: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-      monthLabel: d.toLocaleString('en-US', { month: 'short' }),
+      monthYear: pktMonthKey(start),
+      monthLabel: start.toLocaleString('en-US', { month: 'short', timeZone: SCHOOL_TIMEZONE }),
     });
   }
   return months;
@@ -1164,7 +1175,9 @@ async function computeReportDetail(
 }
 
 const generateReportSchema = z.object({
-  monthYear: z.string().min(1).max(20),
+  monthYear: monthKey,
+  // A report that is already submitted is only replaced when asked for.
+  replaceSubmitted: z.boolean().optional(),
 });
 
 // POST /api/finance/reports/generate
@@ -1174,10 +1187,16 @@ export async function generateFinanceReport(req: AuthRequest, res: Response): Pr
 
   const parsed = generateReportSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'monthYear is required');
+    send(res, 400, undefined, MONTH_ERROR);
     return;
   }
-  const { monthYear } = parsed.data;
+  const { monthYear, replaceSubmitted } = parsed.data;
+
+  const existing = await prisma.financeReport.findUnique({ where: { schoolId_monthYear: { schoolId, monthYear } } });
+  if (existing && existing.status !== 'draft' && !replaceSubmitted) {
+    send(res, 409, undefined, `The report for ${monthYear} is already ${existing.status}. Replacing it makes it a draft again.`);
+    return;
+  }
 
   const rule = await getLateRule(schoolId);
   const stats = await computeStatsForMonth(schoolId, monthYear, rule);

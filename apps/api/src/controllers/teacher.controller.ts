@@ -1,13 +1,29 @@
 import { Response } from 'express';
+import { ReportStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, dateString, dayRangeLabel, parseDateOnly, pktDayStart, pktMonthStart, pktToday } from '../utils/time';
+import {
+  addDays,
+  dateString,
+  dayRangeLabel,
+  MONTH_ERROR,
+  monthKey,
+  parseDateOnly,
+  pktDayStart,
+  pktMonthKey,
+  pktMonthRange,
+  pktMonthStart,
+  pktToday,
+} from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
 import { checkAbsenceStreak } from '../jobs/absenceStreak';
 import { checkFullMarks, checkPerfectWeek, checkTopOfClass } from '../jobs/badgeAward';
-import { applyLeaveAttendance } from '../utils/leaveAttendance';
+import { applyLeaveAttendance, removeLeaveAttendance } from '../utils/leaveAttendance';
+import { notifyActivityPublished } from '../utils/activityNotify';
+import { didAttend } from '../utils/attendance';
+import { byRollNo } from '../utils/rollNo';
 import { notifyAnnouncementAudience, notifyAnnouncementRecipients } from '../utils/announcementNotify';
 import { subtractMoney } from '../utils/money';
 import { getLateRule, withCurrentFee } from '../utils/fees';
@@ -24,9 +40,9 @@ async function findOwnSubject(teacherId: string, subjectId: string) {
   return prisma.subject.findFirst({ where: { id: subjectId, teacherId } });
 }
 
-/** Verifies an activity was created by this teacher. */
+/** Verifies an activity was created by this teacher (and not deleted since). */
 async function findOwnActivity(teacherId: string, activityId: string) {
-  return prisma.activity.findFirst({ where: { id: activityId, createdById: teacherId } });
+  return prisma.activity.findFirst({ where: { id: activityId, createdById: teacherId, isActive: true } });
 }
 
 /** Class-teacher-only features (attendance, class fees, leave requests, half
@@ -134,7 +150,7 @@ export async function getActivities(req: AuthRequest, res: Response): Promise<vo
   const teacherId = req.user!.userId;
 
   const activities = await prisma.activity.findMany({
-    where: { createdById: teacherId },
+    where: { createdById: teacherId, isActive: true },
     include: { subject: { include: { class: true } } },
     orderBy: { createdAt: 'desc' },
   });
@@ -148,7 +164,7 @@ export async function getReusableActivities(req: AuthRequest, res: Response): Pr
   const teacherId = req.user!.userId;
 
   const activities = await prisma.activity.findMany({
-    where: { createdById: teacherId, dueDate: { lt: new Date() } },
+    where: { createdById: teacherId, isActive: true, dueDate: { lt: new Date() } },
     include: { subject: { select: { id: true, name: true } } },
     orderBy: { dueDate: 'desc' },
     take: 50,
@@ -162,7 +178,7 @@ export async function getActivity(req: AuthRequest, res: Response): Promise<void
   const { id } = req.params;
 
   const activity = await prisma.activity.findFirst({
-    where: { id, createdById: teacherId },
+    where: { id, createdById: teacherId, isActive: true },
     include: {
       subject: { include: { class: true } },
       submissions: { include: { grade: true } },
@@ -177,13 +193,15 @@ export async function getActivity(req: AuthRequest, res: Response): Promise<void
   send(res, 200, activity);
 }
 
+const MAX_TOTAL_MARKS = 1000;
+
 const createActivitySchema = z.object({
   subjectId: z.string().min(1),
   type: z.enum(['assignment', 'quiz', 'project', 'presentation']),
   title: z.string().min(1),
   description: z.string().optional(),
   dueDate: dateString,
-  totalMarks: z.number().int().positive(),
+  totalMarks: z.number().int().positive().max(MAX_TOTAL_MARKS),
   fileUrl: fileLink.optional(),
   isDraft: z.boolean().optional(),
 });
@@ -230,6 +248,8 @@ export async function createActivity(req: AuthRequest, res: Response): Promise<v
     ip: req.ip,
   });
 
+  if (!activity.isDraft) await notifyActivityPublished(activity);
+
   send(res, 201, activity);
 }
 
@@ -237,7 +257,7 @@ const updateActivitySchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional(),
   dueDate: dateString.optional(),
-  totalMarks: z.number().int().positive().optional(),
+  totalMarks: z.number().int().positive().max(MAX_TOTAL_MARKS).optional(),
   fileUrl: fileLink.optional(),
   isDraft: z.boolean().optional(),
 });
@@ -299,6 +319,8 @@ export async function updateActivity(req: AuthRequest, res: Response): Promise<v
     ip: req.ip,
   });
 
+  if (existing.isDraft && !updated.isDraft) await notifyActivityPublished(updated);
+
   send(res, 200, updated);
 }
 
@@ -349,31 +371,7 @@ export async function publishActivity(req: AuthRequest, res: Response): Promise<
     ip: req.ip,
   });
 
-  // Best-effort — publishing already succeeded above, so a notification
-  // failure shouldn't fail the request.
-  try {
-    const subject = await prisma.subject.findUnique({
-      where: { id: updated.subjectId },
-      select: { name: true, classId: true },
-    });
-    if (subject) {
-      const students = await prisma.studentProfile.findMany({
-        where: { classId: subject.classId, user: { isActive: true } },
-        select: { userId: true },
-      });
-      if (students.length > 0) {
-        await prisma.notification.createMany({
-          data: students.map((s) => ({
-            userId: s.userId,
-            type: 'ACTIVITY_PUBLISHED',
-            message: `New ${updated.type} in ${subject.name}: "${updated.title}" — due ${updated.dueDate.toLocaleDateString()}.`,
-          })),
-        });
-      }
-    }
-  } catch (err) {
-    console.error('[publishActivity] Failed to notify students', { activityId: id, err });
-  }
+  if (existing.isDraft) await notifyActivityPublished(updated);
 
   send(res, 200, updated);
 }
@@ -421,8 +419,8 @@ export async function gradeSubmission(req: AuthRequest, res: Response): Promise<
   const { marks, feedback } = parsed.data;
 
   const submission = await prisma.submission.findFirst({
-    where: { id, activity: { createdById: teacherId } },
-    include: { activity: true },
+    where: { id, activity: { createdById: teacherId, isActive: true } },
+    include: { activity: { include: { subject: { select: { name: true } } } }, grade: true },
   });
   if (!submission) {
     send(res, 404, undefined, 'Submission not found');
@@ -449,14 +447,24 @@ export async function gradeSubmission(req: AuthRequest, res: Response): Promise<
     ip: req.ip,
   });
 
-  // Sync checks — non-fatal if either fails.
+  // Non-fatal: the grade itself is saved.
+  const before = submission.grade;
+  const changed = !before || before.marks !== marks || (before.feedback ?? '') !== (feedback ?? before.feedback ?? '');
   try {
-    await Promise.all([
-      checkTopOfClass(submission.activityId, submission.studentId),
-      checkFullMarks(submission.studentId, marks, submission.activity.totalMarks),
-    ]);
+    if (changed) {
+      const { title, totalMarks, subject } = submission.activity;
+      await prisma.notification.create({
+        data: {
+          userId: submission.studentUserId,
+          type: 'GRADED',
+          message: `${before ? 'Your grade was updated' : 'You got a grade'}: ${marks} / ${totalMarks} in "${title}" (${subject.name}).`,
+        },
+      });
+    }
+    await checkTopOfClass(submission.activityId);
+    await checkFullMarks(submission.studentId);
   } catch (err) {
-    console.warn('[gradeSubmission] Post-grade checks failed:', err);
+    console.warn('[gradeSubmission] Post-grade steps failed:', err);
   }
 
   send(res, 200, grade);
@@ -489,7 +497,6 @@ export async function getAttendanceForDate(req: AuthRequest, res: Response): Pro
       // Deactivated students no longer appear on the register.
       where: { classId: subject.classId, user: { isActive: true } },
       include: { user: { select: { id: true, name: true } } },
-      orderBy: { rollNo: 'asc' },
     }),
     prisma.attendance.findMany({
       where: { subjectId, date: { gte: dayStart, lt: dayEnd } },
@@ -498,7 +505,7 @@ export async function getAttendanceForDate(req: AuthRequest, res: Response): Pro
 
   const statusByStudentId = new Map(records.map((r) => [r.studentId, r.status]));
 
-  const roster = students.map((s) => ({
+  const roster = students.sort(byRollNo).map((s) => ({
     studentId: s.user.id,
     name: s.user.name,
     rollNo: s.rollNo,
@@ -617,18 +624,17 @@ export async function getAttendanceReport(req: AuthRequest, res: Response): Prom
 
   const [students, records] = await Promise.all([
     prisma.studentProfile.findMany({
-      where: { classId: subject.classId },
+      where: { classId: subject.classId, user: { isActive: true } },
       include: { user: { select: { id: true, name: true } } },
-      orderBy: { rollNo: 'asc' },
     }),
     prisma.attendance.findMany({
       where: { subjectId, date: { gte: startOfMonth } },
     }),
   ]);
 
-  const report = students.map((s) => {
+  const report = students.sort(byRollNo).map((s) => {
     const studentRecords = records.filter((r) => r.studentId === s.user.id);
-    const presentCount = studentRecords.filter((r) => r.status === 'present').length;
+    const presentCount = studentRecords.filter((r) => didAttend(r.status)).length;
     const total = studentRecords.length;
     return {
       studentId: s.user.id,
@@ -699,7 +705,6 @@ export async function getClassDetail(req: AuthRequest, res: Response): Promise<v
     prisma.studentProfile.findMany({
       where: { classId, user: { isActive: true } },
       include: { user: { select: { id: true, name: true, email: true } } },
-      orderBy: { rollNo: 'asc' },
     }),
   ]);
 
@@ -707,7 +712,7 @@ export async function getClassDetail(req: AuthRequest, res: Response): Promise<v
     class: classItem,
     isClassTeacher: classItem.classTeacherId === teacherId,
     mySubjectsHere,
-    students: students.map((s) => ({
+    students: students.sort(byRollNo).map((s) => ({
       id: s.userId,
       name: s.user.name,
       email: s.user.email,
@@ -822,14 +827,6 @@ export async function createTeacherAnnouncement(req: AuthRequest, res: Response)
     });
   }
 
-  await notifyAnnouncementRecipients({
-    schoolId: targetClass.schoolId,
-    authorId: teacherId,
-    title,
-    body,
-    classId,
-  });
-
   send(res, 201, announcement);
 }
 
@@ -864,8 +861,7 @@ export async function deleteTeacherAnnouncement(req: AuthRequest, res: Response)
 export async function getFeeDefaulters(req: AuthRequest, res: Response): Promise<void> {
   const teacherId = req.user!.userId;
 
-  const now = new Date();
-  const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const monthYear = pktMonthKey();
 
   // "My classes" = classes I have a subject in, plus any class I'm the
   // assigned class teacher for — same definition getMyClasses uses.
@@ -916,11 +912,11 @@ export async function getFeeDefaulters(req: AuthRequest, res: Response): Promise
 
 export async function getClassFees(req: AuthRequest, res: Response): Promise<void> {
   const teacherId = req.user!.userId;
-  const now = new Date();
-  const monthYear =
-    typeof req.query.monthYear === 'string'
-      ? req.query.monthYear
-      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const monthYear = req.query.monthYear ? String(req.query.monthYear) : pktMonthKey();
+  if (!monthKey.safeParse(monthYear).success) {
+    send(res, 400, undefined, MONTH_ERROR);
+    return;
+  }
 
   // Class fees are class-teacher-only — a subject teacher has no reason to
   // see the fee/challan status of students they only teach one subject to.
@@ -972,18 +968,11 @@ export async function getClassFees(req: AuthRequest, res: Response): Promise<voi
 // Monthly Report
 // =================================================================
 
-function monthRange(monthYear: string): { start: Date; end: Date } {
-  const [y, m] = monthYear.split('-').map(Number);
-  const start = new Date(y, (m || 1) - 1, 1);
-  const end = new Date(y, m || 1, 1);
-  return { start, end };
-}
-
 async function computeReportStats(
   teacherId: string,
   monthYear: string
 ): Promise<{ activitiesCount: number; attendanceRate: number; studentsInClasses: number }> {
-  const { start, end } = monthRange(monthYear);
+  const { start, end } = pktMonthRange(monthYear);
 
   const [activitiesCount, attendanceRecords, classes] = await Promise.all([
     prisma.activity.count({
@@ -1001,7 +990,7 @@ async function computeReportStats(
 
   const attendanceRate =
     attendanceRecords.length > 0
-      ? (attendanceRecords.filter((a) => a.status === 'present').length / attendanceRecords.length) * 100
+      ? (attendanceRecords.filter((a) => didAttend(a.status)).length / attendanceRecords.length) * 100
       : 0;
 
   const studentsInClasses =
@@ -1029,6 +1018,10 @@ async function findWingCoordinators(schoolId: string, teacherWing: string) {
 export async function getMonthlyReport(req: AuthRequest, res: Response): Promise<void> {
   const teacherId = req.user!.userId;
   const { monthYear } = req.params;
+  if (!monthKey.safeParse(monthYear).success) {
+    send(res, 400, undefined, MONTH_ERROR);
+    return;
+  }
 
   const [report, stats] = await Promise.all([
     prisma.monthlyReport.findUnique({ where: { teacherId_monthYear: { teacherId, monthYear } } }),
@@ -1038,8 +1031,10 @@ export async function getMonthlyReport(req: AuthRequest, res: Response): Promise
   send(res, 200, { report, stats });
 }
 
+const EDITABLE_REPORT_STATUSES: ReportStatus[] = ['draft', 'rejected'];
+
 const upsertReportSchema = z.object({
-  monthYear: z.string().min(1).max(20),
+  monthYear: monthKey,
   studentPerformanceSummary: z.string().max(2000).optional(),
   challengesFaced: z.string().max(2000).optional(),
   plansNextMonth: z.string().max(2000).optional(),
@@ -1056,10 +1051,18 @@ export async function upsertMonthlyReport(req: AuthRequest, res: Response): Prom
 
   const parsed = upsertReportSchema.safeParse(req.body);
   if (!parsed.success) {
-    send(res, 400, undefined, 'Invalid monthly report data');
+    const badMonth = parsed.error.issues.some((i) => i.path[0] === 'monthYear');
+    send(res, 400, undefined, badMonth ? MONTH_ERROR : 'Invalid monthly report data');
     return;
   }
   const { monthYear, studentPerformanceSummary, challengesFaced, plansNextMonth } = parsed.data;
+
+  // Once it is with the coordinator it can't be changed, unless they send it back.
+  const existing = await prisma.monthlyReport.findUnique({ where: { teacherId_monthYear: { teacherId, monthYear } } });
+  if (existing && !EDITABLE_REPORT_STATUSES.includes(existing.status)) {
+    send(res, 409, undefined, `This report is already ${existing.status}, so it can't be changed.`);
+    return;
+  }
 
   const stats = await computeReportStats(teacherId, monthYear);
 
@@ -1106,6 +1109,10 @@ export async function submitMonthlyReport(req: AuthRequest, res: Response): Prom
   const existing = await prisma.monthlyReport.findFirst({ where: { id: req.params.id, teacherId } });
   if (!existing) {
     send(res, 404, undefined, 'Monthly report not found');
+    return;
+  }
+  if (!EDITABLE_REPORT_STATUSES.includes(existing.status)) {
+    send(res, 409, undefined, `This report is already ${existing.status}.`);
     return;
   }
 
@@ -1220,6 +1227,18 @@ export async function reviewTeacherLeaveRequest(req: AuthRequest, res: Response)
   }
 
   const { action, reviewNote } = parsed.data;
+  if (existing.status === action) {
+    send(res, 409, undefined, `This request is already ${action}.`);
+    return;
+  }
+  // The school admin has the final word.
+  if (existing.reviewedBy && existing.reviewedBy !== teacherId) {
+    const reviewer = await prisma.user.findUnique({ where: { id: existing.reviewedBy }, select: { role: true } });
+    if (reviewer?.role === 'school_admin') {
+      send(res, 409, undefined, 'The school admin has already decided this request.');
+      return;
+    }
+  }
 
   const updated = await prisma.leaveRequest.update({
     where: { id: existing.id },
@@ -1228,6 +1247,8 @@ export async function reviewTeacherLeaveRequest(req: AuthRequest, res: Response)
 
   if (action === 'approved') {
     await applyLeaveAttendance(updated);
+  } else if (existing.status === 'approved') {
+    await removeLeaveAttendance(updated);
   }
 
   await prisma.notification.create({
@@ -1416,7 +1437,7 @@ export async function createTeacherLeave(req: AuthRequest, res: Response): Promi
         data: admins.map((a) => ({
           userId: a.id,
           type: 'TEACHER_LEAVE_SUBMITTED',
-          message: `${requesterUser?.name ?? 'A coordinator'} applied for leave from ${fromD.toLocaleDateString()} to ${toD.toLocaleDateString()}.`,
+          message: `${requesterUser?.name ?? 'A coordinator'} applied for leave (${dayRangeLabel(fromD, toD)}).`,
         })),
       });
     } else if (requesterProfile?.wing) {
@@ -1433,7 +1454,7 @@ export async function createTeacherLeave(req: AuthRequest, res: Response): Promi
         data: coordinators.map((c) => ({
           userId: c.id,
           type: 'TEACHER_LEAVE_SUBMITTED',
-          message: `${requesterUser?.name ?? 'A teacher'} applied for leave from ${fromD.toLocaleDateString()} to ${toD.toLocaleDateString()}.`,
+          message: `${requesterUser?.name ?? 'A teacher'} applied for leave (${dayRangeLabel(fromD, toD)}).`,
         })),
       });
     }

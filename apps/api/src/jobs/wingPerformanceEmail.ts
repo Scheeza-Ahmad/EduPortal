@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { didAttend } from '../utils/attendance';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
@@ -30,7 +31,7 @@ export function startWingPerformanceEmail(): void {
       const { start, end, monthYear, label } = previousMonth();
 
       const coordinators = await prisma.user.findMany({
-        where: { role: 'coordinator', isActive: true },
+        where: { role: 'coordinator', isActive: true, school: { isActive: true } },
         include: { teacherProfile: true },
       });
 
@@ -72,7 +73,7 @@ export function startWingPerformanceEmail(): void {
         const attendanceRate =
           attendanceRecords.length > 0
             ? Math.round(
-                (attendanceRecords.filter((a) => a.status === 'present').length / attendanceRecords.length) * 100
+                (attendanceRecords.filter((a) => didAttend(a.status)).length / attendanceRecords.length) * 100
               )
             : 0;
 
@@ -98,7 +99,7 @@ export function startWingPerformanceEmail(): void {
           for (const a of perStudentAttendance) {
             const entry = bucket.get(a.studentId) ?? { present: 0, total: 0 };
             entry.total += 1;
-            if (a.status === 'present') entry.present += 1;
+            if (didAttend(a.status)) entry.present += 1;
             bucket.set(a.studentId, entry);
           }
           atRiskCount = Array.from(bucket.values()).filter((e) => e.total > 0 && e.present / e.total < 0.7).length;

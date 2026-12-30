@@ -150,7 +150,7 @@ export async function notifyAnnouncementAudience(params: {
   wing?: 'junior' | 'senior' | null;
 }): Promise<void> {
   try {
-    const userIds = await resolveAudienceRecipients(params);
+    const userIds = (await resolveAudienceRecipients(params)).filter((id) => id !== params.authorId);
     await sendAnnouncementNotifications(userIds, params.title, params.body);
   } catch (err) {
     console.error('[notifyAnnouncementAudience] Failed to create notifications', {

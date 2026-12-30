@@ -17,7 +17,10 @@ const LABELS: Record<string, string> = {
   ASSIGNED_COORDINATOR: 'Coordinator role',
   CONSENT_FORM_NEW: 'Consent form',
   FINANCE_REPORT_SUBMITTED: 'Finance report',
+  GRADED: 'Grade',
   announcement: 'Announcement',
+  subject_assigned: 'New subject',
+  timetable: 'Timetable',
 };
 
 const LABELS_BY_PREFIX: [string, string][] = [
