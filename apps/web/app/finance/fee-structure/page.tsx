@@ -15,6 +15,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDay, formatMonth } from '@/lib/dates';
 
 interface FeeStructure {
   id: string;
@@ -35,10 +38,6 @@ const CLASS_NUMBERS = Array.from({ length: 10 }, (_, i) => i + 1);
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
   return axiosErr.response?.data?.error ?? fallback;
-}
-
-function fmtDate(d: string): string {
-  return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export default function FeeStructurePage() {
@@ -127,7 +126,7 @@ export default function FeeStructurePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Fee Structure</h1>
-        <Button onClick={openAddDialog}>+ New Fee Structure</Button>
+        <Button onClick={openAddDialog}>New Fee Structure</Button>
       </div>
 
       {successMsg && (
@@ -137,9 +136,9 @@ export default function FeeStructurePage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">No fee structures set up yet.</p>
       ) : (
@@ -156,9 +155,9 @@ export default function FeeStructurePage() {
                       key={s.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
                     >
-                      <span className="font-medium">{s.monthYear}</span>
+                      <span className="font-medium">{formatMonth(s.monthYear)}</span>
                       <span className="text-muted-foreground">Base Fee: PKR {s.baseFee.toLocaleString()}</span>
-                      <span className="text-muted-foreground">Due: {fmtDate(s.dueDate)}</span>
+                      <span className="text-muted-foreground">Due: {formatDay(s.dueDate)}</span>
                       <Button
                         variant="outline"
                         size="sm"

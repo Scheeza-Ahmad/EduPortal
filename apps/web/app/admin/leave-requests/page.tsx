@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
 import { ErrorState } from '@/components/shared/ErrorState';
 import {
   Table,
@@ -26,6 +25,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDayRange } from '@/lib/dates';
 
 interface LeaveRequestRow {
   id: string;
@@ -145,15 +147,11 @@ export default function AdminLeaveRequestsPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
         <ErrorState message={error} onRetry={loadRequests} />
       ) : requests.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No leave requests found.
-          </CardContent>
-        </Card>
+        <EmptyState title="No leave requests found" hint="Requests from students appear here. Try other dates or another status." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -176,7 +174,7 @@ export default function AdminLeaveRequestsPage() {
                   </TableCell>
                   <TableCell>{r.classLabel}</TableCell>
                   <TableCell>
-                    {new Date(r.startDate).toLocaleDateString()} – {new Date(r.endDate).toLocaleDateString()}
+                    {formatDayRange(r.startDate, r.endDate)}
                   </TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.reason}</TableCell>
                   <TableCell>
@@ -210,8 +208,7 @@ export default function AdminLeaveRequestsPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Dates: </span>
-                  {new Date(reviewTarget.startDate).toLocaleDateString()} –{' '}
-                  {new Date(reviewTarget.endDate).toLocaleDateString()}
+                  {formatDayRange(reviewTarget.startDate, reviewTarget.endDate)}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Reason: </span>

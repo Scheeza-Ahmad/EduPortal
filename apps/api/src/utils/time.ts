@@ -67,6 +67,30 @@ const dayLabelFormatter = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
+const timeLabelFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SCHOOL_TIMEZONE,
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** "3 Jan 2027" in Pakistan time. */
+export function dayLabel(at: Date): string {
+  return dayLabelFormatter.format(at);
+}
+
+/** "3 Jan 2027, 5:30 pm" in Pakistan time. */
+export function dateTimeLabel(at: Date): string {
+  return `${dayLabel(at)}, ${timeLabelFormatter.format(at)}`;
+}
+
+const monthLabelFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: SCHOOL_TIMEZONE, month: 'long', year: 'numeric' });
+
+/** "January 2027" for a "YYYY-MM" month, or for the PKT month of an instant. */
+export function monthLabel(month: string | Date = new Date()): string {
+  return monthLabelFormatter.format(typeof month === 'string' ? new Date(`${month}-01T00:00:00${PKT_OFFSET}`) : month);
+}
+
 /** "3 Jan 2027", or "3 Jan 2027 to 5 Jan 2027" when the days differ (PKT). */
 export function dayRangeLabel(from: Date, to: Date): string {
   const [a, b] = [dayLabelFormatter.format(from), dayLabelFormatter.format(to)];
@@ -92,6 +116,13 @@ export function pktMonthRange(key: string): { start: Date; end: Date } {
 /** Lowercase weekday name in PKT: "monday" … "sunday". */
 export function pktWeekday(at: Date = new Date()): string {
   return weekdayFormatter.format(at).toLowerCase();
+}
+
+const DAY_ORDER = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/** 0 = Sunday … 6 = Saturday in PKT, as stored in TimetableSlot.dayOfWeek. */
+export function pktDayOfWeek(at: Date = new Date()): number {
+  return DAY_ORDER.indexOf(pktWeekday(at));
 }
 
 /** Start (00:00 PKT) of the Monday of the week containing `at`. */

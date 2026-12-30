@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Check } from 'lucide-react';
 
 interface DiscountDraft {
   name: string;
@@ -155,7 +156,7 @@ export default function FinanceWizardPage() {
                       : 'border text-muted-foreground'
                 }`}
               >
-                {done ? '✓' : n}
+                {done ? <Check className="h-4 w-4" aria-label={`${label}: done`} /> : n}
               </div>
               {n < STEP_LABELS.length && <div className={`h-px flex-1 ${done ? 'bg-primary' : 'bg-border'}`} />}
             </div>
@@ -175,7 +176,7 @@ export default function FinanceWizardPage() {
             <form onSubmit={handleStep1Submit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="school-name">School Name</Label>
-                <Input id="school-name" value={loadingSchool ? 'Loading...' : schoolName} disabled readOnly />
+                <Input id="school-name" value={loadingSchool ? '' : schoolName} disabled readOnly />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="principal-name">Principal Name</Label>
@@ -218,7 +219,7 @@ export default function FinanceWizardPage() {
                 />
               </div>
               <div className="flex justify-end">
-                <Button type="submit">Next →</Button>
+                <Button type="submit">Next</Button>
               </div>
             </form>
           </CardContent>
@@ -270,9 +271,9 @@ export default function FinanceWizardPage() {
               </p>
               <div className="flex justify-between">
                 <Button type="button" variant="outline" onClick={() => setStep(1)}>
-                  ← Back
+                  Back
                 </Button>
-                <Button type="submit">Next →</Button>
+                <Button type="submit">Next</Button>
               </div>
             </form>
           </CardContent>
@@ -340,13 +341,13 @@ export default function FinanceWizardPage() {
                 ))}
               </div>
               <Button type="button" variant="outline" size="sm" onClick={addPolicy}>
-                + Add Policy
+                Add Policy
               </Button>
               <div className="flex justify-between pt-2">
                 <Button type="button" variant="outline" onClick={() => setStep(2)}>
-                  ← Back
+                  Back
                 </Button>
-                <Button type="submit">Next →</Button>
+                <Button type="submit">Next</Button>
               </div>
             </form>
           </CardContent>
@@ -397,7 +398,7 @@ export default function FinanceWizardPage() {
 
             <div className="flex justify-between">
               <Button type="button" variant="outline" onClick={() => setStep(3)} disabled={completing}>
-                ← Back
+                Back
               </Button>
               <Button onClick={handleComplete} disabled={completing}>
                 {completing ? 'Completing Setup...' : 'Complete Setup'}

@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { dateString, dayRangeLabel, parseDateOnly, pktMonthStart, pktToday } from '../utils/time';
+import { dateString, dayRangeLabel, monthLabel, parseDateOnly, pktMonthStart, pktToday } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -17,6 +17,7 @@ import { forgetAccount } from '../utils/accountStatus';
 import { ATTENDED_STATUSES, didAttend } from '../utils/attendance';
 import { parseCsv } from '../utils/csv';
 import { byRollNo } from '../utils/rollNo';
+import { getTodayAttendance } from '../utils/schoolDay';
 
 // ---------------------------------------------------------------
 // Shared helpers
@@ -140,7 +141,10 @@ export async function getStats(req: AuthRequest, res: Response): Promise<void> {
 // the dashboard chart.
 /** Computes the last-6-weeks attendance-rate trend for a school — all 6
  * weekly queries fire in parallel since each is independent of the others. */
-async function computeAttendanceTrend(schoolId: string): Promise<{ weekLabel: string; attendanceRate: number }[]> {
+/** A week without any marks has no rate (null), so it isn't drawn as 0%. */
+async function computeAttendanceTrend(
+  schoolId: string
+): Promise<{ weekLabel: string; attendanceRate: number | null }[]> {
   const weekRanges = Array.from({ length: 6 }, (_, idx) => {
     const i = 5 - idx;
     const weekEnd = new Date();
@@ -164,7 +168,7 @@ async function computeAttendanceTrend(schoolId: string): Promise<{ weekLabel: st
     const rate =
       records.length > 0
         ? Math.round((records.filter((a) => didAttend(a.status)).length / records.length) * 100)
-        : 0;
+        : null;
     return { weekLabel, attendanceRate: rate };
   });
 }
@@ -214,6 +218,7 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
     upcomingCalendar,
     pendingLeaves,
     atRiskList,
+    today,
   ] = await Promise.all([
     prisma.user.count({ where: { schoolId, role: 'student', isActive: true } }),
     prisma.user.count({ where: { schoolId, role: { in: ['teacher', 'coordinator'] }, isActive: true } }),
@@ -244,11 +249,13 @@ export async function getAdminDashboard(req: AuthRequest, res: Response): Promis
     }),
     prisma.leaveRequest.count({ where: { status: 'pending', requester: { schoolId } } }),
     computeAtRiskList(schoolId),
+    getTodayAttendance(schoolId),
   ]);
 
   const attendanceRate = totalAttendance > 0 ? (presentCount / totalAttendance) * 100 : 0;
 
   send(res, 200, {
+    today,
     stats: {
       students: totalStudents,
       teachers: totalTeachers,
@@ -2739,7 +2746,7 @@ export async function approveWingReport(req: AuthRequest, res: Response): Promis
     data: {
       userId: existing.coordinatorId,
       type: 'WING_REPORT_APPROVED',
-      message: `Your wing report for ${existing.monthYear} has been approved.`,
+      message: `Your wing report for ${monthLabel(existing.monthYear)} has been approved.`,
     },
   });
 
@@ -2779,7 +2786,7 @@ export async function rejectWingReport(req: AuthRequest, res: Response): Promise
     data: {
       userId: existing.coordinatorId,
       type: 'WING_REPORT_REJECTED',
-      message: `Your wing report for ${existing.monthYear} needs changes — see admin comments.`,
+      message: `Your wing report for ${monthLabel(existing.monthYear)} needs changes — see admin comments.`,
     },
   });
 

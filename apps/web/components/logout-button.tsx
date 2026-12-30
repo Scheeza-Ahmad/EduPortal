@@ -19,7 +19,7 @@ interface LogoutButtonProps {
 }
 
 /** Shared logout-confirmation button used by every portal's top bar. */
-export function LogoutButton({ onConfirm, label = 'Logout' }: LogoutButtonProps) {
+export function LogoutButton({ onConfirm, label = 'Sign out' }: LogoutButtonProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>

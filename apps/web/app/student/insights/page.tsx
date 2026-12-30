@@ -4,6 +4,11 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Line, LineChart, ResponsiveContainer } from 'recharts';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { CHART } from '@/lib/chartTheme';
+import { Loading } from '@/components/shared/Loading';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface SubjectInsight {
   subjectName: string;
@@ -23,10 +28,10 @@ interface Insights {
   recommendations: string[];
 }
 
-function trendIcon(trend: string): string {
-  if (trend === 'improving') return '📈';
-  if (trend === 'declining') return '📉';
-  return '➖';
+function TrendIcon({ trend }: { trend: string }) {
+  const Icon = trend === 'improving' ? TrendingUp : trend === 'declining' ? TrendingDown : Minus;
+  const tone = trend === 'improving' ? 'text-success-ink' : trend === 'declining' ? 'text-destructive-ink' : 'text-muted-foreground';
+  return <Icon className={`inline h-5 w-5 ${tone}`} aria-hidden="true" />;
 }
 
 function gradeLetterFor(pct: number): string {
@@ -62,22 +67,18 @@ export default function StudentInsightsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Analyzing your progress...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">My Learning Insights 🤖</h1>
+      <h1 className="text-xl font-semibold">My Learning Insights</h1>
 
       {!insights ? (
-        <Card>
-          <CardContent className="space-y-2 pt-5 text-center">
-            <p className="text-sm text-muted-foreground">{reason}</p>
-            <p className="text-xs text-muted-foreground">
-              💡 Tip: submit and get graded on a few more activities to unlock personalized insights.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title={reason ?? 'No insights yet'}
+          hint="Submit a few more activities. Insights appear once they are graded."
+        />
       ) : (
         <>
           <Card>
@@ -94,20 +95,20 @@ export default function StudentInsightsPage() {
               <div>
                 <div className="text-xs text-muted-foreground">Trend</div>
                 <div className="mt-1 text-lg font-semibold capitalize">
-                  {trendIcon(insights.overallTrend)} {insights.overallTrend}
+                  <TrendIcon trend={insights.overallTrend} /> {insights.overallTrend}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Best Subject</div>
                 <div className="mt-1 text-lg font-semibold">
-                  {insights.bestSubject ? `⭐ ${insights.bestSubject.name} (${insights.bestSubject.percentage}%)` : '—'}
+                  {insights.bestSubject ? `${insights.bestSubject.name} (${insights.bestSubject.percentage}%)` : '—'}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Needs Attention</div>
                 <div className="mt-1 text-lg font-semibold">
                   {insights.weakestSubject
-                    ? `⚠️ ${insights.weakestSubject.name} (${insights.weakestSubject.percentage}%)`
+                    ? `${insights.weakestSubject.name} (${insights.weakestSubject.percentage}%)`
                     : '—'}
                 </div>
               </div>
@@ -123,7 +124,7 @@ export default function StudentInsightsPage() {
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{s.subjectName}</span>
                       <span className="text-sm font-semibold">
-                        {s.percentage}% {trendIcon(s.trend)}
+                        {s.percentage}% <TrendIcon trend={s.trend} />
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -148,7 +149,7 @@ export default function StudentInsightsPage() {
                             <Line
                               type="monotone"
                               dataKey="v"
-                              stroke={s.trend === 'declining' ? '#ef4444' : '#22c55e'}
+                              stroke={s.trend === 'declining' ? CHART.bad : CHART.good}
                               strokeWidth={2}
                               dot={false}
                             />
@@ -166,12 +167,12 @@ export default function StudentInsightsPage() {
             <CardHeader>
               <CardTitle className="text-base">Recommendations</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
-              {insights.recommendations.map((r, i) => (
-                <p key={i} className="text-sm">
-                  💡 {r}
-                </p>
-              ))}
+            <CardContent>
+              <ul className="list-disc space-y-2 pl-5 text-sm">
+                {insights.recommendations.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         </>

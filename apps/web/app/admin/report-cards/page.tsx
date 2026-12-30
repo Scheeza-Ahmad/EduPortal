@@ -20,6 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface ClassOption {
   id: string;
@@ -28,7 +30,7 @@ interface ClassOption {
 }
 
 function classLabel(c: { number: number; section: string }): string {
-  return `Class ${c.number} - ${c.section}`;
+  return `Class ${c.number}-${c.section}`;
 }
 
 interface StudentOption {
@@ -166,7 +168,7 @@ export default function ReportCardsPage() {
             <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
               <SelectTrigger aria-label="Student" className="w-[240px]">
                 <SelectValue
-                  placeholder={loadingStudents ? 'Loading...' : 'Select a student'}
+                  placeholder={loadingStudents ? 'Getting students...' : 'Select a student'}
                 />
               </SelectTrigger>
               <SelectContent>
@@ -197,9 +199,9 @@ export default function ReportCardsPage() {
       </Card>
 
       {loadingReport ? (
-        <p className="text-sm text-muted-foreground">Loading report card...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : !report ? (
         <p className="text-sm text-muted-foreground">Select a student to view their report card.</p>
       ) : (

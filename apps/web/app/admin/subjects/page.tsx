@@ -29,6 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 // Admin defines a class NUMBER's subjects once (no teacher picked here) —
 // every section of that number shares the same subject list. Teachers get
@@ -178,9 +180,9 @@ export default function SubjectsPage() {
             based on availability.
           </p>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading subjects...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>

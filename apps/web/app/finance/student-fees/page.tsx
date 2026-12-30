@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
-import { pktTodayKey } from '@/lib/dates';
+import { formatDay, pktTodayKey, formatMonth } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface DiscountPolicy {
   id: string;
@@ -96,7 +98,7 @@ interface PaymentQuote {
 
 function classLabel(fee: StudentFee): string {
   const p = fee.student.studentProfile;
-  return p ? `Class ${p.class.number} - ${p.class.section}` : `Class ${fee.feeStructure.classNumber}`;
+  return p ? `Class ${p.class.number}-${p.class.section}` : `Class ${fee.feeStructure.classNumber}`;
 }
 
 function newIdempotencyKey(): string {
@@ -140,7 +142,7 @@ export default function StudentFeesPage() {
         import('@react-pdf/renderer'),
         import('@/lib/receiptPdf'),
       ]);
-      const blob = await pdf(<ReceiptPdfDocument {...receipt} />).toBlob();
+      const blob = await pdf(<ReceiptPdfDocument {...receipt} monthYear={formatMonth(receipt.monthYear)} />).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -334,9 +336,9 @@ export default function StudentFeesPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : fees.length === 0 ? (
         <p className="text-sm text-muted-foreground">No student fees found for these filters.</p>
       ) : (
@@ -362,7 +364,7 @@ export default function StudentFeesPage() {
                     <div className="text-xs text-muted-foreground">{fee.student.studentProfile?.rollNo}</div>
                   </TableCell>
                   <TableCell>{classLabel(fee)}</TableCell>
-                  <TableCell>{fee.feeStructure.monthYear}</TableCell>
+                  <TableCell>{formatMonth(fee.feeStructure.monthYear)}</TableCell>
                   <TableCell>
                     PKR {fee.totalDue.toLocaleString()}
                     {fee.lateFine > 0 && (
@@ -539,7 +541,7 @@ export default function StudentFeesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Month</span>
-                  <span>{receipt.monthYear}</span>
+                  <span>{formatMonth(receipt.monthYear)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Amount Paid</span>
@@ -547,7 +549,7 @@ export default function StudentFeesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Payment Date</span>
-                  <span>{new Date(receipt.paymentDate).toLocaleDateString()}</span>
+                  <span>{formatDay(receipt.paymentDate)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Status</span>

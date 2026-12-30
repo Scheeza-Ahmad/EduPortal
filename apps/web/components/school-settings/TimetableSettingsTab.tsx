@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
+import { Loading } from '@/components/shared/Loading';
 
 interface DayOverride {
   schoolStartTime?: string;
@@ -170,7 +171,7 @@ export function TimetableSettingsTab() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (loading) return <Loading />;
 
   const periodsPerDay = countPeriodsPerDay(settings);
 

@@ -20,6 +20,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface AtRiskStudent {
   studentId: string;
@@ -70,26 +73,26 @@ export default function AtRiskStudentsPage() {
   const mediumCount = students.filter((s) => s.riskLevel === 'medium').length;
   const filtered = filter === 'all' ? students : students.filter((s) => s.riskLevel === filter);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">⚠️ At-Risk Students</h1>
+        <h1 className="text-xl font-semibold">At-Risk Students</h1>
         <p className="text-sm text-muted-foreground">Students who may need additional support</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:w-96">
         <Card>
           <CardContent className="pt-5">
-            <div className="text-xs text-muted-foreground">🔴 High Risk</div>
+            <div className="text-xs text-muted-foreground">High Risk</div>
             <div className="mt-1 text-2xl font-bold text-destructive-ink">{highCount}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-5">
-            <div className="text-xs text-muted-foreground">🟡 Medium Risk</div>
+            <div className="text-xs text-muted-foreground">Medium Risk</div>
             <div className="mt-1 text-2xl font-bold text-warning-ink">{mediumCount}</div>
           </CardContent>
         </Card>
@@ -107,13 +110,9 @@ export default function AtRiskStudentsPage() {
       </Select>
 
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No students match this filter 🎉
-          </CardContent>
-        </Card>
+        <EmptyState title="No students at this risk level" hint="Students appear here when their attendance, grades or submissions drop." />
       ) : (
-        <div className="rounded-md border">
+        <div className="rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>

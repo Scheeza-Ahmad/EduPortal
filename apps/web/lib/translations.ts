@@ -23,7 +23,7 @@ export const translations = {
   consentForms: { en: 'Consent Forms', ur: 'رضامندی فارم' },
   financeOfficer: { en: 'Finance Officer', ur: 'فنانس آفیسر' },
   atRiskStudents: { en: 'At-Risk Students', ur: 'خطرے میں طلباء' },
-  logout: { en: 'Logout', ur: 'لاگ آوٹ' },
+  logout: { en: 'Sign out', ur: 'لاگ آوٹ' },
   save: { en: 'Save', ur: 'محفوظ کریں' },
   cancel: { en: 'Cancel', ur: 'منسوخ' },
   search: { en: 'Search', ur: 'تلاش' },

@@ -13,6 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDay } from '@/lib/dates';
 
 type GradeCard = ReportCardData;
 
@@ -77,8 +81,8 @@ export default function StudentGradesPage() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading grades...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
@@ -131,11 +135,7 @@ export default function StudentGradesPage() {
       </Card>
 
       {subjectGrades.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No graded activities yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No graded activities yet" hint="Marks appear here as soon as a teacher grades your work." />
       ) : (
         subjectGrades.map((subject) => (
           <Card key={subject.subjectId}>
@@ -165,7 +165,7 @@ export default function StudentGradesPage() {
                         {g.feedback ?? '—'}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {new Date(g.gradedAt).toLocaleDateString()}
+                        {formatDay(g.gradedAt)}
                       </TableCell>
                     </TableRow>
                   ))}

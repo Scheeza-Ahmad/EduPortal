@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { pktMonthKey } from '@/lib/dates';
+import { pktMonthKey, formatMonth } from '@/lib/dates';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +16,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { CHART, chartAxis, chartGrid, chartTooltip, chartValueAxis } from '@/lib/chartTheme';
 
 interface ActivityEntry {
   id: string;
@@ -73,8 +76,8 @@ export default function CoordinatorTeacherDetailPage() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
   if (!data) return null;
 
   const monthCounts = new Map<string, number>();
@@ -126,11 +129,11 @@ export default function CoordinatorTeacherDetailPage() {
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={activityChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="count" name="Activities" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <CartesianGrid {...chartGrid} />
+                <XAxis dataKey="month" {...chartAxis} />
+                <YAxis {...chartValueAxis} allowDecimals={false} />
+                <Tooltip {...chartTooltip} />
+                <Bar dataKey="count" name="Activities" fill={CHART.main} radius={[4, 4, 0, 0]} maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -180,7 +183,7 @@ export default function CoordinatorTeacherDetailPage() {
               <TableBody>
                 {data.monthlyReports.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.monthYear}</TableCell>
+                    <TableCell className="font-medium">{formatMonth(r.monthYear)}</TableCell>
                     <TableCell>{r.activitiesCount}</TableCell>
                     <TableCell>{r.attendanceRate}%</TableCell>
                     <TableCell>

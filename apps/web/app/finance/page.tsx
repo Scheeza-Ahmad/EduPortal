@@ -2,14 +2,19 @@
 
 import { useState } from 'react';
 import useSWR from 'swr';
+import { cn } from '@/lib/utils';
 import { fetcher } from '@/lib/api';
-import { pktMonthKey } from '@/lib/dates';
+import { formatDay, pktMonthKey, formatMonth } from '@/lib/dates';
 import { Recharts } from '@/components/recharts';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { StatCard } from '@/components/shared/StatCard';
+import { Loading } from '@/components/shared/Loading';
+import { TodayPanel, TodayRow } from '@/components/shared/TodayPanel';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { CHART, chartAxis, chartGrid, chartLegend, chartTooltip, chartValueAxis } from '@/lib/chartTheme';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
@@ -44,6 +49,7 @@ interface ActivityPoint {
   date: string;
   dayLabel: string;
   count: number;
+  amount: number;
 }
 
 interface OverdueStudent {
@@ -63,21 +69,34 @@ interface RecentPayment {
   receiptNumber: string;
 }
 
-const DONUT_COLORS: Record<string, string> = {
-  Paid: '#22c55e',
-  Partial: '#eab308',
-  Overdue: '#ef4444',
-  Unpaid: '#94a3b8',
-};
-
-function monthYearLabel(monthYear: string): string {
-  const [y, m] = monthYear.split('-').map(Number);
-  if (!y || !m) return monthYear;
-  return new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
-}
-
 function money(n: number): string {
   return `PKR ${n.toLocaleString()}`;
+}
+
+/** 5000 → "5k", for the axis of a chart. */
+function shortMoney(n: number): string {
+  return n >= 1000 ? `${Number((n / 1000).toFixed(1))}k` : String(n);
+}
+
+/** What came in today, and what is late. */
+function Today({ today, overdue }: { today: ActivityPoint | undefined; overdue: OverdueStudent[] }) {
+  const count = today?.count ?? 0;
+  const owed = overdue.reduce((sum, s) => sum + (s.totalDue - s.paidAmount), 0);
+  return (
+    <TodayPanel
+      title={count === 0 ? 'No payments yet today' : `${money(today?.amount ?? 0)} collected today`}
+      summary={count === 0 ? undefined : count === 1 ? 'From 1 payment.' : `From ${count} payments.`}
+    >
+      <ul>
+        <TodayRow href="/finance/student-fees" label="Record a payment" />
+        <TodayRow href="/finance/student-fees" label="Overdue fees">
+          <span className={overdue.length > 0 ? 'font-medium text-destructive-ink' : 'text-muted-foreground'}>
+            {overdue.length === 0 ? 'None' : `${overdue.length} ${overdue.length === 1 ? 'fee' : 'fees'}, ${money(owed)}`}
+          </span>
+        </TodayRow>
+      </ul>
+    </TodayPanel>
+  );
 }
 
 export default function FinanceDashboardPage() {
@@ -107,14 +126,15 @@ export default function FinanceDashboardPage() {
   const overdue = overdueData?.overdue ?? [];
   const recentPayments = recentPaymentsData?.payments ?? [];
 
-  const donutData = stats
+  const statusParts = stats
     ? [
-        { name: 'Paid', value: stats.statusCounts.paid },
-        { name: 'Partial', value: stats.statusCounts.partial },
-        { name: 'Overdue', value: stats.statusCounts.overdue },
-        { name: 'Unpaid', value: stats.statusCounts.unpaid },
-      ].filter((d) => d.value > 0)
+        { label: 'Paid', value: stats.statusCounts.paid, color: CHART.good },
+        { label: 'Partly paid', value: stats.statusCounts.partial, color: CHART.due },
+        { label: 'Unpaid', value: stats.statusCounts.unpaid, color: CHART.neutral },
+        { label: 'Overdue', value: stats.statusCounts.overdue, color: CHART.bad },
+      ]
     : [];
+  const hasFees = statusParts.some((p) => p.value > 0);
 
   const classChartData = (stats?.byClass ?? []).map((c) => ({
     classLabel: `Class ${c.classNumber}`,
@@ -124,8 +144,14 @@ export default function FinanceDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {activityData ? (
+        <Today today={activity[activity.length - 1]} overdue={overdue} />
+      ) : (
+        <Loading rows={2} />
+      )}
+
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Finance Dashboard</h1>
+        <h2 className="text-lg font-semibold">Fees in {formatMonth(monthYear)}</h2>
         <div className="space-y-2">
           <Label htmlFor="month-year">Month/Year</Label>
           <Input id="month-year" type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
@@ -133,7 +159,7 @@ export default function FinanceDashboardPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
         <ErrorState message="Failed to load finance stats." onRetry={() => mutate()} />
       ) : !stats ? (
@@ -150,21 +176,21 @@ export default function FinanceDashboardPage() {
             <StatCard label="Late Fines" value={money(stats.totalLateFine)} />
           </div>
 
-          {/* Row 2 — Trend + Donut */}
+          {/* Row 2 — Trend + status */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <Card className="lg:col-span-3">
               <CardHeader>
                 <CardTitle className="text-base">Collection Trend (Last 6 Months)</CardTitle>
               </CardHeader>
-              <CardContent className="h-72">
-                {trend.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No trend data yet.</p>
+              <CardContent className={cn(trend.some((m) => m.totalDue !== 0) && 'h-72')}>
+                {trend.every((m) => m.totalDue === 0) ? (
+                  <p className="text-sm text-muted-foreground">No fees in the last 6 months.</p>
                 ) : (
                   <Recharts>
                     {({
                       ResponsiveContainer,
-                      Area,
-                      AreaChart,
+                      Bar,
+                      BarChart,
                       CartesianGrid,
                       Legend,
                       Tooltip,
@@ -172,29 +198,23 @@ export default function FinanceDashboardPage() {
                       YAxis,
                     }) => (
                       <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={trend}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                          <XAxis dataKey="monthLabel" tick={{ fontSize: 12 }} />
-                          <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
-                          <Tooltip formatter={(v: number) => money(v)} />
-                          <Legend />
-                          <Area
-                            type="monotone"
-                            dataKey="totalCollected"
-                            name="Collected"
-                            stroke="#22c55e"
-                            fill="#22c55e"
-                            fillOpacity={0.35}
-                          />
-                          <Area
-                            type="monotone"
+                        <BarChart data={trend}>
+                          <CartesianGrid {...chartGrid} />
+                          <XAxis dataKey="monthLabel" {...chartAxis} />
+                          <YAxis {...chartValueAxis} tickFormatter={shortMoney} />
+                          <Tooltip {...chartTooltip} formatter={(v: number) => money(v)} />
+                          <Legend {...chartLegend} />
+                          <Bar dataKey="totalCollected" name="Collected" stackId="fee" fill={CHART.good} stroke="var(--card)" maxBarSize={48} />
+                          <Bar
                             dataKey="totalPending"
                             name="Pending"
-                            stroke="#f97316"
-                            fill="#f97316"
-                            fillOpacity={0.35}
+                            stackId="fee"
+                            fill={CHART.due}
+                            stroke="var(--card)"
+                            radius={[4, 4, 0, 0]}
+                            maxBarSize={48}
                           />
-                        </AreaChart>
+                        </BarChart>
                       </ResponsiveContainer>
                     )}
                   </Recharts>
@@ -204,40 +224,13 @@ export default function FinanceDashboardPage() {
 
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="text-base">Fee Status — {monthYearLabel(monthYear)}</CardTitle>
+                <CardTitle className="text-base">Fee Status</CardTitle>
               </CardHeader>
-              <CardContent className="h-72">
-                {donutData.length === 0 ? (
+              <CardContent>
+                {!hasFees ? (
                   <p className="text-sm text-muted-foreground">No fee records for this month.</p>
                 ) : (
-                  <div className="relative h-full w-full">
-                    <Recharts>
-                      {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={donutData}
-                              dataKey="value"
-                              nameKey="name"
-                              innerRadius="55%"
-                              outerRadius="80%"
-                              paddingAngle={2}
-                            >
-                              {donutData.map((entry) => (
-                                <Cell key={entry.name} aria-label={`${entry.name}: ${entry.value}`} fill={DONUT_COLORS[entry.name]} />
-                              ))}
-                            </Pie>
-                            <Tooltip />
-                            <Legend />
-                          </PieChart>
-                        </ResponsiveContainer>
-                      )}
-                    </Recharts>
-                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
-                      <span className="text-2xl font-bold">{stats.collectionRate.toFixed(0)}%</span>
-                      <span className="text-xs text-muted-foreground">Collected</span>
-                    </div>
-                  </div>
+                  <BreakdownBar parts={statusParts} unit="fees" />
                 )}
               </CardContent>
             </Card>
@@ -249,7 +242,7 @@ export default function FinanceDashboardPage() {
               <CardHeader>
                 <CardTitle className="text-base">Collection by Class</CardTitle>
               </CardHeader>
-              <CardContent className="h-72">
+              <CardContent className={cn(classChartData.length > 0 && 'h-72')}>
                 {classChartData.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No fee structures for this month.</p>
                 ) : (
@@ -266,13 +259,13 @@ export default function FinanceDashboardPage() {
                     }) => (
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={classChartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                          <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
-                          <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
-                          <Tooltip formatter={(v: number) => money(v)} />
-                          <Legend />
-                          <Bar dataKey="Collected" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="Pending" fill="#f97316" radius={[4, 4, 0, 0]} />
+                          <CartesianGrid {...chartGrid} />
+                          <XAxis dataKey="classLabel" {...chartAxis} />
+                          <YAxis {...chartValueAxis} tickFormatter={shortMoney} />
+                          <Tooltip {...chartTooltip} formatter={(v: number) => money(v)} />
+                          <Legend {...chartLegend} />
+                          <Bar dataKey="Collected" stackId="fee" fill={CHART.good} stroke="var(--card)" maxBarSize={48} />
+                          <Bar dataKey="Pending" stackId="fee" fill={CHART.due} stroke="var(--card)" radius={[4, 4, 0, 0]} maxBarSize={48} />
                         </BarChart>
                       </ResponsiveContainer>
                     )}
@@ -285,9 +278,9 @@ export default function FinanceDashboardPage() {
               <CardHeader>
                 <CardTitle className="text-base">Payment Activity (Last 7 Days)</CardTitle>
               </CardHeader>
-              <CardContent className="h-72">
-                {activity.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No payment activity yet.</p>
+              <CardContent className={cn(activity.some((d) => d.count !== 0) && 'h-72')}>
+                {activity.every((d) => d.count === 0) ? (
+                  <p className="text-sm text-muted-foreground">No payments in the last 7 days.</p>
                 ) : (
                   <Recharts>
                     {({
@@ -301,11 +294,11 @@ export default function FinanceDashboardPage() {
                     }) => (
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={activity}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                          <XAxis dataKey="dayLabel" tick={{ fontSize: 12 }} />
-                          <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                          <Tooltip />
-                          <Bar dataKey="count" name="Payments" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                          <CartesianGrid {...chartGrid} />
+                          <XAxis dataKey="dayLabel" {...chartAxis} />
+                          <YAxis {...chartValueAxis} allowDecimals={false} />
+                          <Tooltip {...chartTooltip} />
+                          <Bar dataKey="count" name="Payments" fill={CHART.main} radius={[4, 4, 0, 0]} maxBarSize={48} />
                         </BarChart>
                       </ResponsiveContainer>
                     )}
@@ -318,12 +311,12 @@ export default function FinanceDashboardPage() {
           {/* Row 4 — Overdue + Recent Payments */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader className="bg-destructive-soft">
-                <CardTitle className="text-base text-destructive-ink">Overdue Students</CardTitle>
+              <CardHeader>
+                <CardTitle className="text-base">Overdue Fees</CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
+              <CardContent>
                 {overdue.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No overdue students 🎉</p>
+                  <p className="text-sm text-muted-foreground">No fee is overdue.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
@@ -359,10 +352,10 @@ export default function FinanceDashboardPage() {
             </Card>
 
             <Card>
-              <CardHeader className="bg-success-soft">
-                <CardTitle className="text-base text-success-ink">Recent Payments</CardTitle>
+              <CardHeader>
+                <CardTitle className="text-base">Recent Payments</CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
+              <CardContent>
                 {recentPayments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
                 ) : (
@@ -382,7 +375,7 @@ export default function FinanceDashboardPage() {
                             <td className="py-1.5 pr-2 font-medium">{p.studentName}</td>
                             <td className="py-1.5 pr-2 font-medium text-success-ink">{money(p.amount)}</td>
                             <td className="py-1.5 pr-2 text-muted-foreground">
-                              {new Date(p.paymentDate).toLocaleDateString()}
+                              {formatDay(p.paymentDate)}
                             </td>
                             <td className="py-1.5 pr-2 text-muted-foreground">{p.receiptNumber}</td>
                           </tr>

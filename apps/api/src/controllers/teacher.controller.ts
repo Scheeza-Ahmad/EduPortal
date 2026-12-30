@@ -9,11 +9,13 @@ import {
   MONTH_ERROR,
   monthKey,
   parseDateOnly,
+  pktDayOfWeek,
   pktDayStart,
   pktMonthKey,
   pktMonthRange,
   pktMonthStart,
   pktToday,
+  monthLabel,
 } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
@@ -78,13 +80,21 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   // an empty default instead of taking the whole dashboard down with it —
   // this endpoint never actually touched TeacherProfile, so that wasn't the
   // real risk here; a genuinely failing query in any one branch was.
-  const [subjectsResult, ungradedResult, upcomingResult, auditResult] = await Promise.allSettled([
+  const [subjectsResult, ungradedResult, upcomingResult, auditResult, slotsResult] = await Promise.allSettled([
     prisma.subject.findMany({
       where: { teacherId, isActive: true },
       include: { class: { select: { id: true, number: true, section: true, wing: true } } },
     }),
-    prisma.submission.count({
-      where: { activity: { subject: { teacherId } }, grade: null },
+    // Oldest work first: those students have waited longest.
+    prisma.activity.findMany({
+      where: { subject: { teacherId }, isActive: true, submissions: { some: { grade: null } } },
+      orderBy: { dueDate: 'asc' },
+      select: {
+        id: true,
+        title: true,
+        subject: { select: { name: true, class: { select: { number: true, section: true } } } },
+        _count: { select: { submissions: { where: { grade: null } } } },
+      },
     }),
     prisma.activity.findMany({
       where: {
@@ -101,6 +111,11 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       orderBy: { createdAt: 'desc' },
       take: 5,
     }),
+    prisma.timetableSlot.findMany({
+      where: { subject: { teacherId, isActive: true }, dayOfWeek: pktDayOfWeek() },
+      orderBy: { startTime: 'asc' },
+      select: { id: true, subjectId: true, startTime: true, endTime: true, room: true },
+    }),
   ]);
 
   if (subjectsResult.status === 'rejected') console.error('[teacher dashboard] mySubjects failed', subjectsResult.reason);
@@ -108,19 +123,34 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   if (upcomingResult.status === 'rejected') console.error('[teacher dashboard] upcomingActivities failed', upcomingResult.reason);
   if (auditResult.status === 'rejected') console.error('[teacher dashboard] recentAuditLogs failed', auditResult.reason);
 
+  if (slotsResult.status === 'rejected') console.error('[teacher dashboard] todaySlots failed', slotsResult.reason);
+
   const mySubjects = subjectsResult.status === 'fulfilled' ? subjectsResult.value : [];
-  const ungradedCount = ungradedResult.status === 'fulfilled' ? ungradedResult.value : 0;
+  const ungradedActivities = (ungradedResult.status === 'fulfilled' ? ungradedResult.value : []).map((a) => ({
+    id: a.id,
+    title: a.title,
+    subjectName: a.subject.name,
+    classLabel: `${a.subject.class.number}-${a.subject.class.section}`,
+    count: a._count.submissions,
+  }));
+  const ungradedCount = ungradedActivities.reduce((sum, a) => sum + a.count, 0);
+  const todaySlots = slotsResult.status === 'fulfilled' ? slotsResult.value : [];
   const upcomingActivities = upcomingResult.status === 'fulfilled' ? upcomingResult.value : [];
   const recentAuditLogs = auditResult.status === 'fulfilled' ? auditResult.value : [];
 
-  let attendanceToday: { subjectId: string; subjectName: string; marked: boolean }[] = [];
+  let attendanceToday: { subjectId: string; subjectName: string; classLabel: string; marked: boolean }[] = [];
   try {
     attendanceToday = await Promise.all(
       mySubjects.map(async (subject) => {
         const marked = await prisma.attendance.findFirst({
           where: { subjectId: subject.id, date: { gte: today, lt: tomorrow } },
         });
-        return { subjectId: subject.id, subjectName: subject.name, marked: Boolean(marked) };
+        return {
+          subjectId: subject.id,
+          subjectName: subject.name,
+          classLabel: `${subject.class.number}-${subject.class.section}`,
+          marked: Boolean(marked),
+        };
       })
     );
   } catch (err) {
@@ -136,7 +166,9 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
   send(res, 200, {
     mySubjects,
     ungradedSubmissionsCount: ungradedCount,
+    ungradedActivities: ungradedActivities.slice(0, 5),
     attendanceToday,
+    todaySlots,
     upcomingDueDates: upcomingActivities,
     recentActivity: recentAuditLogs,
   });
@@ -1130,7 +1162,7 @@ export async function submitMonthlyReport(req: AuthRequest, res: Response): Prom
           data: coordinators.map((c) => ({
             userId: c.id,
             type: 'MONTHLY_REPORT_SUBMITTED',
-            message: `A monthly report for ${report.monthYear} was submitted and needs review.`,
+            message: `A monthly report for ${monthLabel(report.monthYear)} was submitted and needs review.`,
           })),
         });
       }

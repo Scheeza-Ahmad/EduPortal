@@ -3,8 +3,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-
-type BadgeType = 'perfect_week' | 'top_of_class' | 'streak_7' | 'streak_30' | 'full_marks';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { BADGE_INFO, BADGE_ORDER, BadgeType } from '@/lib/badges';
+import { formatDay } from '@/lib/dates';
+import { Lock } from 'lucide-react';
 
 interface Badge {
   id: string;
@@ -17,16 +20,6 @@ interface Progress {
   attendanceMarkedThisWeek: number;
   presentThisWeek: number;
 }
-
-const BADGE_INFO: Record<BadgeType, { emoji: string; label: string; description: string }> = {
-  perfect_week: { emoji: '🏆', label: 'Perfect Week', description: '100% attendance in a week' },
-  top_of_class: { emoji: '⭐', label: 'Top of Class', description: 'Highest grade in class' },
-  streak_7: { emoji: '🔥', label: '7-Day Streak', description: '7 consecutive submissions' },
-  streak_30: { emoji: '💎', label: '30-Day Streak', description: '30 consecutive submissions' },
-  full_marks: { emoji: '🎯', label: 'Full Marks', description: 'Perfect score on an activity' },
-};
-
-const BADGE_ORDER: BadgeType[] = ['perfect_week', 'top_of_class', 'streak_7', 'streak_30', 'full_marks'];
 
 function progressFor(type: BadgeType, progress: Progress): string | null {
   if (type === 'streak_7') return `${Math.min(progress.currentSubmissionStreak, 7)}/7 submissions streak`;
@@ -68,8 +61,8 @@ export default function StudentBadgesPage() {
     };
   }, []);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading achievements...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   const earnedTypes = new Set(badges.map((b) => b.type));
   const earnedList = BADGE_ORDER.filter((t) => earnedTypes.has(t));
@@ -122,13 +115,13 @@ export default function StudentBadgesPage() {
               return (
                 <Card key={type}>
                   <CardHeader className="items-center pb-2 text-center">
-                    <span className="text-3xl">{info.emoji}</span>
+                    <info.icon className="h-8 w-8 text-warning-ink" aria-hidden="true" />
                     <CardTitle className="text-base">{info.label}</CardTitle>
                   </CardHeader>
                   <CardContent className="text-center">
                     <p className="text-sm text-muted-foreground">{info.description}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Earned: {new Date(latestForType.awardedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
+                      Earned {formatDay(latestForType.awardedAt)}
                       {earnedBadges.length > 1 ? ` · x${earnedBadges.length}` : ''}
                     </p>
                   </CardContent>
@@ -142,7 +135,7 @@ export default function StudentBadgesPage() {
       <div>
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Locked Badges</h2>
         {lockedList.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You&apos;ve earned every badge! 🎉</p>
+          <p className="text-sm text-muted-foreground">You&apos;ve earned every badge.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {lockedList.map((type) => {
@@ -151,7 +144,7 @@ export default function StudentBadgesPage() {
               return (
                 <Card key={type} className="border-dashed bg-transparent">
                   <CardHeader className="items-center pb-2 text-center">
-                    <span className="text-3xl grayscale" aria-hidden="true">🔒</span>
+                    <Lock className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
                     <CardTitle className="text-base">{info.label}</CardTitle>
                   </CardHeader>
                   <CardContent className="text-center">

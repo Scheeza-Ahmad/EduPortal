@@ -5,7 +5,6 @@ import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -14,6 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDayRange } from '@/lib/dates';
 
 interface StaffLeaveRow {
   id: string;
@@ -79,15 +82,11 @@ export default function StaffLeavesPage() {
       <h1 className="text-xl font-semibold">Staff Leaves</h1>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : leaves.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No staff leave requests yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No staff leave requests yet" hint="Leave that teachers apply for appears here." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -107,7 +106,7 @@ export default function StaffLeavesPage() {
                   <TableCell className="font-medium">{l.staffName}</TableCell>
                   <TableCell className="capitalize text-muted-foreground">{l.role}</TableCell>
                   <TableCell>
-                    {new Date(l.fromDate).toLocaleDateString()} – {new Date(l.toDate).toLocaleDateString()}
+                    {formatDayRange(l.fromDate, l.toDate)}
                   </TableCell>
                   <TableCell className="max-w-[200px] truncate">{l.reason}</TableCell>
                   <TableCell>

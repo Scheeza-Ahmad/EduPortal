@@ -33,6 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 type Wing = 'junior' | 'senior' | 'both';
 
@@ -418,7 +420,7 @@ export default function TeachersPage() {
                       ))
                     )}
                     <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => openPoolDialog(teacher)}>
-                      {teacher.subjectPool.length >= MAX_SUBJECT_POOL_SIZE ? 'Manage' : '+ Add Subject'}
+                      {teacher.subjectPool.length >= MAX_SUBJECT_POOL_SIZE ? 'Manage' : 'Add Subject'}
                     </Button>
                   </div>
                 </TableCell>
@@ -485,7 +487,7 @@ export default function TeachersPage() {
         </CardHeader>
         <CardContent>
           {availabilityLoading ? (
-            <p className="text-sm text-muted-foreground">Loading availability...</p>
+            <Loading plain />
           ) : availability.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No subjects have been added to any teacher&apos;s pool yet.
@@ -516,9 +518,9 @@ export default function TeachersPage() {
       </Card>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading teachers...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : (
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Wing)}>
           <TabsList>
@@ -648,7 +650,7 @@ export default function TeachersPage() {
                       <Label htmlFor={`subject-${subject.id}`} className="font-normal">
                         {subject.name}
                         {subject.class
-                          ? ` (Class ${subject.class.number}${subject.class.section})`
+                          ? ` (Class ${subject.class.number}-${subject.class.section})`
                           : ''}
                       </Label>
                     </div>
@@ -780,7 +782,7 @@ export default function TeachersPage() {
                   </p>
                 )}
                 <Button type="submit" size="sm" disabled={!poolInput.trim() || poolSubmitting}>
-                  {poolSubmitting ? 'Adding...' : '+ Add Subject'}
+                  {poolSubmitting ? 'Adding...' : 'Add Subject'}
                 </Button>
               </form>
             )}

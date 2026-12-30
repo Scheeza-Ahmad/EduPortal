@@ -3,24 +3,38 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { AxiosError } from 'axios';
+import { cn } from '@/lib/utils';
 import { api, fetcher } from '@/lib/api';
 import { Recharts } from '@/components/recharts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/useTranslation';
 import { useFeatures } from '@/lib/FeaturesContext';
 import type { TranslationKey } from '@/lib/translations';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { Loading, LoadingDashboard } from '@/components/shared/Loading';
+import { formatDay, formatMonth } from '@/lib/dates';
+import { TodayPanel, TodayRow } from '@/components/shared/TodayPanel';
+import { StatCard } from '@/components/shared/StatCard';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { CHART, chartAxis, chartGrid, chartTooltip, chartValueAxis } from '@/lib/chartTheme';
 
 // Fix 7 — recharts is a heavy dependency; loading it only on the client,
 // only for this dashboard, keeps it out of the initial bundle everywhere else.
 
 // Fix 4 — everything below comes from ONE call to /api/admin/dashboard
 // instead of separate stats / stats-trend / subjects-demand requests.
+interface TodayAttendance {
+  schoolDay: boolean;
+  counts: Record<'present' | 'late' | 'half_day' | 'absent' | 'leave', number>;
+  classes: number;
+  notMarked: string[];
+}
+
 interface DashboardData {
+  today: TodayAttendance;
   stats: {
     students: number;
     teachers: number;
@@ -34,7 +48,7 @@ interface DashboardData {
   pendingLeaves: number;
   chartData: {
     byClass: { classLabel: string; studentCount: number }[];
-    attendanceTrend: { weekLabel: string; attendanceRate: number }[];
+    attendanceTrend: { weekLabel: string; attendanceRate: number | null }[];
   };
 }
 
@@ -77,22 +91,7 @@ export default function AdminDashboardPage() {
     refreshInterval: 60000, // keep pending-leave/at-risk counts reasonably fresh without polling hard
   });
 
-  if (isLoading) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {STAT_CARDS.map(({ key }) => (
-          <Card key={key}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-4 w-32" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingDashboard figures={5} />;
 
   if (error || !data) {
     return (
@@ -102,37 +101,12 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {STAT_CARDS.map(({ key, translationKey, suffix }) => (
-          <Card key={key}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t(translationKey)}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold">
-                {data.stats[key] ?? 0}
-                {suffix ?? ''}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Today data={data} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {hasFeature('featureAiInsights') && (
-          <Card>
-            <CardContent className="flex items-center justify-between pt-5">
-              <span className="text-sm text-muted-foreground">At-Risk Students</span>
-              <Badge variant={data.atRiskCount > 0 ? 'destructive' : 'outline'}>{data.atRiskCount}</Badge>
-            </CardContent>
-          </Card>
-        )}
-        <Card>
-          <CardContent className="flex items-center justify-between pt-5">
-            <span className="text-sm text-muted-foreground">Pending Leave Requests</span>
-            <Badge variant={data.pendingLeaves > 0 ? 'destructive' : 'outline'}>{data.pendingLeaves}</Badge>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {STAT_CARDS.map(({ key, translationKey, suffix }) => (
+          <StatCard key={key} label={t(translationKey)} value={`${data.stats[key] ?? 0}${suffix ?? ''}`} />
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -140,8 +114,8 @@ export default function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">Attendance Trend (Last 6 Weeks)</CardTitle>
           </CardHeader>
-          <CardContent className="h-64">
-            {data.chartData.attendanceTrend.length === 0 ? (
+          <CardContent className={cn(data.chartData.attendanceTrend.some((w) => w.attendanceRate !== null) && 'h-64')}>
+            {data.chartData.attendanceTrend.every((w) => w.attendanceRate === null) ? (
               <p className="text-sm text-muted-foreground">No attendance data yet.</p>
             ) : (
               <Recharts>
@@ -156,11 +130,19 @@ export default function AdminDashboardPage() {
                 }) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.chartData.attendanceTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
-                      <Tooltip formatter={(v: number) => `${v}%`} />
-                      <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#0b0b0b" strokeWidth={2} />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="weekLabel" {...chartAxis} />
+                      <YAxis {...chartValueAxis} domain={[0, 100]} unit="%" />
+                      <Tooltip {...chartTooltip} formatter={(v: number) => `${v}%`} />
+                      <Line
+                        type="monotone"
+                        dataKey="attendanceRate"
+                        name="Attendance"
+                        stroke={CHART.main}
+                        strokeWidth={2}
+                        dot={{ r: 4, fill: CHART.main, stroke: 'var(--card)', strokeWidth: 2 }}
+                        connectNulls
+                      />
                     </LineChart>
                   </ResponsiveContainer>
                 )}
@@ -173,7 +155,7 @@ export default function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">Students by Class</CardTitle>
           </CardHeader>
-          <CardContent className="h-64">
+          <CardContent className={cn(data.chartData.byClass.length > 0 && 'h-64')}>
             {data.chartData.byClass.length === 0 ? (
               <p className="text-sm text-muted-foreground">No classes yet.</p>
             ) : (
@@ -181,11 +163,11 @@ export default function AdminDashboardPage() {
                 {({ ResponsiveContainer, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis }) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.chartData.byClass}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="classLabel" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="studentCount" name="Students" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="classLabel" {...chartAxis} />
+                      <YAxis {...chartValueAxis} allowDecimals={false} />
+                      <Tooltip {...chartTooltip} />
+                      <Bar dataKey="studentCount" name="Students" fill={CHART.main} radius={[4, 4, 0, 0]} maxBarSize={48} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -229,7 +211,7 @@ export default function AdminDashboardPage() {
                   <li key={d.id} className="flex items-center justify-between">
                     <span>{d.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(d.date).toLocaleDateString()}
+                      {formatDay(d.date)}
                     </span>
                   </li>
                 ))}
@@ -246,6 +228,53 @@ export default function AdminDashboardPage() {
           doesn't use. */}
       {hasFeature('featureCoordinator') && <CoordinatorReportsSection />}
     </div>
+  );
+}
+
+/** Today's attendance first, then what is waiting for a decision. */
+function Today({ data }: { data: DashboardData }) {
+  const { hasFeature } = useFeatures();
+  const { schoolDay, counts, classes, notMarked } = data.today;
+  const marked = classes - notMarked.length;
+  const anyMark = Object.values(counts).some((n) => n > 0);
+
+  let title = `Attendance is marked in ${marked} of ${classes} classes`;
+  if (!hasFeature('featureAttendance')) title = 'Today at your school';
+  else if (classes === 0) title = 'No classes with students yet';
+  else if (marked === 0) title = schoolDay ? 'No class has marked attendance yet' : 'No school today';
+  else if (notMarked.length === 0) title = 'Every class has marked attendance';
+
+  const waiting = notMarked.length > 0 && marked > 0 ? `Still to mark: ${notMarked.join(', ')}.` : undefined;
+
+  return (
+    <TodayPanel title={title} summary={hasFeature('featureAttendance') ? waiting : undefined}>
+      {hasFeature('featureAttendance') && anyMark && (
+        <div className="mb-5">
+          <BreakdownBar
+            unit="students marked"
+            parts={[
+              { label: 'Present', value: counts.present, color: CHART.good },
+              { label: 'Late', value: counts.late, color: CHART.due },
+              { label: 'Half day', value: counts.half_day, color: CHART.other },
+              { label: 'Leave', value: counts.leave, color: CHART.info },
+              { label: 'Absent', value: counts.absent, color: CHART.bad },
+            ]}
+          />
+        </div>
+      )}
+      <ul>
+        {hasFeature('featureLeaveRequests') && (
+          <TodayRow href="/admin/leave-requests" label="Leave requests waiting">
+            <Badge variant={data.pendingLeaves > 0 ? 'destructive' : 'outline'}>{data.pendingLeaves}</Badge>
+          </TodayRow>
+        )}
+        {hasFeature('featureAiInsights') && (
+          <TodayRow href="/admin/at-risk" label="At-risk students">
+            <Badge variant={data.atRiskCount > 0 ? 'destructive' : 'outline'}>{data.atRiskCount}</Badge>
+          </TodayRow>
+        )}
+      </ul>
+    </TodayPanel>
   );
 }
 
@@ -298,7 +327,7 @@ function SubjectTeacherDemandSection() {
       </CardHeader>
       <CardContent className="space-y-4">
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <Loading plain />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {renderWingTable(junior, 'Junior Wing (1-5)')}
@@ -342,7 +371,7 @@ function CoordinatorReportsSection() {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <Loading plain />
         ) : error ? (
           <ErrorState message="Failed to load wing reports." onRetry={() => mutate()} />
         ) : pending.length === 0 ? (
@@ -359,10 +388,10 @@ function CoordinatorReportsSection() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="font-medium capitalize">{r.wing} Wing</span>
-                    <span className="text-sm text-muted-foreground"> — {r.monthYear}</span>
+                    <span className="text-sm text-muted-foreground"> — {formatMonth(r.monthYear)}</span>
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    Submitted by {r.coordinator.name} on {new Date(r.submittedAt).toLocaleDateString()}
+                    Submitted by {r.coordinator.name} on {formatDay(r.submittedAt)}
                   </span>
                 </div>
                 {r.notes && <p className="text-sm text-muted-foreground">Notes: {r.notes}</p>}

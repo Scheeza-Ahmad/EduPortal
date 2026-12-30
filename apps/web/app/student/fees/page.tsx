@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { formatMonth } from '@/lib/dates';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -13,6 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface FeeRow {
   id: string;
@@ -86,7 +89,7 @@ export default function StudentFeesPage() {
             classNumber: student.classNumber,
             section: student.section,
           }}
-          monthYear={fee.monthYear}
+          monthYear={formatMonth(fee.monthYear)}
           dueDate={fee.dueDate}
           baseFee={fee.baseFee}
           discountAmount={fee.discountAmount}
@@ -108,19 +111,15 @@ export default function StudentFeesPage() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading fees...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">My Fees</h1>
 
       {fees.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No fee records yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No fee records yet" hint="Your fee appears here once the school sets it for the month." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -139,7 +138,7 @@ export default function StudentFeesPage() {
             <TableBody>
               {fees.map((fee) => (
                 <TableRow key={fee.id}>
-                  <TableCell className="font-medium">{fee.monthYear}</TableCell>
+                  <TableCell className="font-medium">{formatMonth(fee.monthYear)}</TableCell>
                   <TableCell>{money(fee.baseFee)}</TableCell>
                   <TableCell>{money(fee.discountAmount)}</TableCell>
                   <TableCell>{money(fee.netPayable)}</TableCell>

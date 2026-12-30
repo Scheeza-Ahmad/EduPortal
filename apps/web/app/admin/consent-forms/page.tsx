@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -24,6 +23,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDay } from '@/lib/dates';
 
 interface ConsentForm {
   id: string;
@@ -47,7 +50,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return axiosErr.response?.data?.error ?? fallback;
 }
 
-const RESPONSE_ICON: Record<string, string> = { approved: '✅', rejected: '❌', pending: '⏳' };
 const RESPONSE_STYLE: Record<string, string> = {
   approved: 'bg-success-soft text-success-ink',
   rejected: 'bg-destructive-soft text-destructive-ink',
@@ -136,20 +138,16 @@ export default function AdminConsentFormsPage() {
             setDialogOpen(true);
           }}
         >
-          + New Form
+          New Form
         </Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : forms.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No consent forms yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No consent forms yet" hint="Ask for permission for a trip or an event with New Form." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -167,7 +165,7 @@ export default function AdminConsentFormsPage() {
                 <TableRow key={f.id} className="cursor-pointer" onClick={() => openResponses(f)}>
                   <TableCell className="font-medium">{f.title}</TableCell>
                   <TableCell className="max-w-[240px] truncate text-muted-foreground">{f.description}</TableCell>
-                  <TableCell>{new Date(f.dueDate).toLocaleDateString()}</TableCell>
+                  <TableCell>{formatDay(f.dueDate)}</TableCell>
                   <TableCell>{f.responseCount}</TableCell>
                   <TableCell className="text-right">
                     {f.isActive && (
@@ -244,7 +242,7 @@ export default function AdminConsentFormsPage() {
             <DialogTitle>Responses — {responsesTarget?.title}</DialogTitle>
           </DialogHeader>
           {loadingResponses ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <Loading plain />
           ) : responses.length === 0 ? (
             <p className="text-sm text-muted-foreground">No parents to respond yet.</p>
           ) : (
@@ -264,11 +262,11 @@ export default function AdminConsentFormsPage() {
                     <TableCell>{r.studentName}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={RESPONSE_STYLE[r.response]}>
-                        {RESPONSE_ICON[r.response]} {r.response}
+                        {r.response}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {r.respondedAt ? new Date(r.respondedAt).toLocaleDateString() : '—'}
+                      {r.respondedAt ? formatDay(r.respondedAt) : '—'}
                     </TableCell>
                   </TableRow>
                 ))}

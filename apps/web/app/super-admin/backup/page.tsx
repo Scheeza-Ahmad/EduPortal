@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { formatDateTime } from '@/lib/dates';
 
 interface BackupEntry {
   id: string;
@@ -120,7 +122,7 @@ export default function BackupPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <Loading plain />
           ) : (
             <Table>
               <TableHeader>
@@ -146,7 +148,7 @@ export default function BackupPage() {
                         {entry.user?.name ?? 'Unknown'}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {new Date(entry.createdAt).toLocaleString()}
+                        {formatDateTime(entry.createdAt)}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {entry.meta?.fileName ?? 'No file (old report-only backup)'}

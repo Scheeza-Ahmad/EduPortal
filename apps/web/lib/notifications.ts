@@ -1,4 +1,5 @@
 import useSWR from 'swr';
+import { codeToWords } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 
@@ -35,8 +36,7 @@ const LABELS_BY_PREFIX: [string, string][] = [
 export function notificationLabel(type: string): string {
   const label = LABELS[type] ?? LABELS_BY_PREFIX.find(([prefix]) => type.startsWith(prefix))?.[1];
   if (label) return label;
-  const words = type.replace(/_/g, ' ').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return codeToWords(type);
 }
 
 const REFRESH_MS = 2 * 60 * 1000;

@@ -183,7 +183,7 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
                 onChange={(hex) => setForm((f) => ({ ...f, primaryColor: hex }))}
               />
               <ColorField
-                label="Accent Color"
+                label="Accent Color (side stripe)"
                 value={form.accentColor}
                 onChange={(hex) => setForm((f) => ({ ...f, accentColor: hex }))}
               />
@@ -203,12 +203,6 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
                   />
                 )}
               </div>
-
-              <ColorField
-                label="Login Background"
-                value={form.loginBgColor}
-                onChange={(hex) => setForm((f) => ({ ...f, loginBgColor: hex }))}
-              />
             </div>
 
             {/* Live preview */}
@@ -217,8 +211,12 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
               <div className="overflow-hidden rounded-lg border shadow-sm">
                 <div className="flex">
                   <div
-                    className="w-32 space-y-2 p-3 text-xs"
-                    style={{ backgroundColor: effectiveSidebarColor, color: textOn(effectiveSidebarColor) }}
+                    className="w-32 space-y-2 border-l-4 p-3 text-xs"
+                    style={{
+                      backgroundColor: effectiveSidebarColor,
+                      borderColor: validColor(form.accentColor),
+                      color: textOn(effectiveSidebarColor),
+                    }}
                   >
                     <p className="font-semibold">{form.portalName || 'Portal Name'}</p>
                     <p className="-mr-3 rounded-l bg-background px-2 py-1 text-foreground">
@@ -236,15 +234,6 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
                       }}
                     >
                       Primary Button
-                    </div>
-                    <div
-                      className="rounded-md px-3 py-1.5 text-center text-xs font-medium"
-                      style={{
-                        backgroundColor: validColor(form.accentColor),
-                        color: textOn(validColor(form.accentColor)),
-                      }}
-                    >
-                      Accent Button
                     </div>
                   </div>
                 </div>

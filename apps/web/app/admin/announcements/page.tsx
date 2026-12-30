@@ -23,6 +23,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDateTime } from '@/lib/dates';
 
 interface ClassOption {
   id: string;
@@ -31,7 +35,7 @@ interface ClassOption {
 }
 
 function classOptionLabel(c: ClassOption): string {
-  return `Class ${c.number} - ${c.section}`;
+  return `Class ${c.number}-${c.section}`;
 }
 
 interface Announcement {
@@ -193,15 +197,11 @@ export default function AnnouncementsPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading announcements...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : announcements.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No announcements yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No announcements yet" hint="Use Add Announcement to tell the whole school or one class." />
       ) : (
         <div className="space-y-3">
           {announcements.map((a) => (
@@ -215,7 +215,7 @@ export default function AnnouncementsPage() {
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {a.author.name} · {new Date(a.createdAt).toLocaleString()}
+                    {a.author.name} · {formatDateTime(a.createdAt)}
                   </p>
                 </div>
                 <Button

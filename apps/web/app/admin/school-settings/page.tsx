@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Loading } from '@/components/shared/Loading';
 
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
@@ -21,7 +22,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function SchoolSettingsPage() {
-  const { setBranding } = useBranding();
+  const { branding, setBranding } = useBranding();
   const [initial, setInitial] = useState<BrandingFormData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +128,7 @@ export default function SchoolSettingsPage() {
       fontFamily: saved.fontFamily,
       loginBgColor: saved.loginBgColor,
       loginMessage: saved.loginMessage,
+      schoolName: branding.schoolName,
     });
     toast.success('Branding updated!');
   }
@@ -149,7 +151,7 @@ export default function SchoolSettingsPage() {
       <h1 className="text-xl font-semibold">School Settings & Branding</h1>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : initial ? (
@@ -192,7 +194,7 @@ export default function SchoolSettingsPage() {
 
           <TabsContent value="features" className="space-y-4 pt-4">
             {featuresLoading ? (
-              <p className="text-sm text-muted-foreground">Loading features...</p>
+              <Loading />
             ) : (
               <>
                 <FeaturesEditor values={features} readOnly />

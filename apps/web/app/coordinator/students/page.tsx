@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface AtRiskStudent {
   studentProfileId: string;
@@ -58,8 +60,8 @@ export default function CoordinatorStudentsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
   if (!data) return null;
 
   return (
@@ -94,12 +96,12 @@ export default function CoordinatorStudentsPage() {
       </div>
 
       <Card>
-        <CardHeader className="bg-destructive-soft">
-          <CardTitle className="text-base text-destructive-ink">At-Risk Students</CardTitle>
+        <CardHeader>
+          <CardTitle className="text-base">At-Risk Students</CardTitle>
         </CardHeader>
-        <CardContent className="pt-4">
+        <CardContent>
           {data.atRiskStudents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No at-risk students 🎉</p>
+            <p className="text-sm text-muted-foreground">No student is at risk right now.</p>
           ) : (
             <Table>
               <TableHeader>

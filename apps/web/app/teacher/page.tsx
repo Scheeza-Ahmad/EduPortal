@@ -2,11 +2,14 @@
 
 import useSWR from 'swr';
 import Link from 'next/link';
+import { codeToWords } from '@/lib/utils';
 import { fetcher } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime, formatDay, formatDayRange, formatMonth } from '@/lib/dates';
+import { TodayPanel, TodayRow } from '@/components/shared/TodayPanel';
+import { LoadingDashboard } from '@/components/shared/Loading';
 
 interface SubjectWithClass {
   id: string;
@@ -17,7 +20,24 @@ interface SubjectWithClass {
 interface AttendanceToday {
   subjectId: string;
   subjectName: string;
+  classLabel: string;
   marked: boolean;
+}
+
+interface TodaySlot {
+  id: string;
+  subjectId: string;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+}
+
+interface UngradedActivity {
+  id: string;
+  title: string;
+  subjectName: string;
+  classLabel: string;
+  count: number;
 }
 
 interface UpcomingActivity {
@@ -44,7 +64,9 @@ interface ClassCard {
 interface Dashboard {
   mySubjects: SubjectWithClass[];
   ungradedSubmissionsCount: number;
+  ungradedActivities: UngradedActivity[];
   attendanceToday: AttendanceToday[];
+  todaySlots: TodaySlot[];
   upcomingDueDates: UpcomingActivity[];
   recentActivity: RecentAction[];
 }
@@ -89,99 +111,45 @@ export default function TeacherDashboardPage() {
   const pendingLeaveRequests = leaveData?.requests ?? [];
   const classes = classesData?.classes ?? [];
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="pb-2">
-                <Skeleton className="h-4 w-32" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-4 w-40" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {Array.from({ length: 3 }).map((_, j) => (
-                  <Skeleton key={j} className="h-5 w-full" />
-                ))}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-4 w-28" />
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-5 w-full" />
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingDashboard figures={3} />;
   if (error) return <ErrorState message="Failed to load dashboard." onRetry={() => mutate()} />;
   if (!data) return null;
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              My Subjects
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{data.mySubjects.length}</p>
-          </CardContent>
-        </Card>
+      <Today data={data} />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Ungraded Submissions
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{data.ungradedSubmissionsCount}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Attendance Marked Today
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">
-              {data.attendanceToday.filter((a) => a.marked).length} /{' '}
-              {data.attendanceToday.length}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base">Work to Grade</CardTitle>
+          {data.ungradedSubmissionsCount > 0 && <Badge variant="destructive">{data.ungradedSubmissionsCount}</Badge>}
+        </CardHeader>
+        <CardContent>
+          {data.ungradedActivities.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Everything handed in so far is graded.</p>
+          ) : (
+            <ul>
+              {data.ungradedActivities.map((a) => (
+                <TodayRow
+                  key={a.id}
+                  href={`/teacher/activities/${a.id}/submissions`}
+                  label={a.title}
+                  detail={`${a.subjectName}, Class ${a.classLabel}`}
+                >
+                  <span className="text-muted-foreground">{a.count} to grade</span>
+                </TodayRow>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       {classes.length > 0 && (
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base">My Classes</CardTitle>
             <Link href="/teacher/classes" className="text-sm text-primary hover:underline">
-              View all →
+              View all
             </Link>
           </CardHeader>
           <CardContent>
@@ -190,8 +158,7 @@ export default function TeacherDashboardPage() {
                 <Link key={c.id} href={`/teacher/classes/${c.id}`} className="block">
                   <div className="flex items-center justify-between rounded-md border p-3 text-sm transition-colors hover:bg-muted">
                     <span className="font-medium">
-                      Class {c.number}
-                      {c.section}
+                      Class {c.number}-{c.section}
                     </span>
                     <Badge variant="outline" className="capitalize">
                       {c.wing}
@@ -207,28 +174,6 @@ export default function TeacherDashboardPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Today&apos;s Attendance Status</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {data.attendanceToday.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No subjects assigned yet.</p>
-            ) : (
-              data.attendanceToday.map((a) => (
-                <div key={a.subjectId} className="flex items-center justify-between text-sm">
-                  <Link href="/teacher/attendance" className="hover:underline">
-                    {a.subjectName}
-                  </Link>
-                  <Badge variant={a.marked ? 'default' : 'secondary'}>
-                    {a.marked ? 'Marked' : 'Not marked'}
-                  </Badge>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
             <CardTitle className="text-base">Upcoming Due Dates (next 7 days)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -242,7 +187,27 @@ export default function TeacherDashboardPage() {
                     <span className="text-muted-foreground">({a.subject.name})</span>
                   </span>
                   <span className="text-muted-foreground">
-                    {new Date(a.dueDate).toLocaleDateString()}
+                    {formatDay(a.dueDate)}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Recent Activity</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {data.recentActivity.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No recent activity.</p>
+            ) : (
+              data.recentActivity.map((entry) => (
+                <div key={entry.id} className="flex items-center justify-between text-sm">
+                  <span>{codeToWords(entry.action)}</span>
+                  <span className="text-muted-foreground">
+                    {formatDateTime(entry.createdAt)}
                   </span>
                 </div>
               ))
@@ -253,33 +218,13 @@ export default function TeacherDashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {data.recentActivity.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No recent activity.</p>
-          ) : (
-            data.recentActivity.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between text-sm">
-                <span>{entry.action}</span>
-                <span className="text-muted-foreground">
-                  {new Date(entry.createdAt).toLocaleString()}
-                </span>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle className="text-base">
-            Fee Defaulters{defaultersMonth ? ` — ${monthYearLabel(defaultersMonth)}` : ''}
+            Fee Defaulters{defaultersMonth ? ` — ${formatMonth(defaultersMonth)}` : ''}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {defaulters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No fee defaulters this month 🎉</p>
+            <p className="text-sm text-muted-foreground">Every fee is paid this month.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -317,7 +262,7 @@ export default function TeacherDashboardPage() {
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">Pending Leave Requests</CardTitle>
           <Link href="/teacher/leave-requests" className="text-sm text-primary hover:underline">
-            View all →
+            View all
           </Link>
         </CardHeader>
         <CardContent>
@@ -331,7 +276,7 @@ export default function TeacherDashboardPage() {
                     {r.studentName} <span className="text-muted-foreground">({r.classLabel})</span>
                   </span>
                   <span className="text-muted-foreground">
-                    {new Date(r.startDate).toLocaleDateString()} – {new Date(r.endDate).toLocaleDateString()}
+                    {formatDayRange(r.startDate, r.endDate)}
                   </span>
                 </div>
               ))}
@@ -343,8 +288,42 @@ export default function TeacherDashboardPage() {
   );
 }
 
-function monthYearLabel(monthYear: string): string {
-  const [y, m] = monthYear.split('-').map(Number);
-  if (!y || !m) return monthYear;
-  return new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+/** Today's lessons with their attendance. Without a timetable for today it
+ * lists the teacher's subjects instead. */
+function Today({ data }: { data: Dashboard }) {
+  const subjects = new Map(data.attendanceToday.map((a) => [a.subjectId, a]));
+  const lessons = data.todaySlots.flatMap((slot) => {
+    const subject = subjects.get(slot.subjectId);
+    return subject ? [{ ...subject, key: slot.id, detail: [`${slot.startTime}–${slot.endTime}`, slot.room && `Room ${slot.room}`].filter(Boolean).join(', ') }] : [];
+  });
+  const rows = lessons.length > 0 ? lessons : data.attendanceToday.map((a) => ({ ...a, key: a.subjectId, detail: undefined }));
+  const left = rows.filter((r) => !r.marked).length;
+
+  let title = `You have ${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} today`;
+  if (rows.length === 0) title = 'No subjects assigned to you yet';
+  else if (lessons.length === 0) title = 'No lessons on your timetable today';
+
+  let summary: string | undefined;
+  if (rows.length === 0) summary = 'The school admin assigns subjects. They will appear here.';
+  else if (left === 0) summary = 'Attendance is marked for all of them.';
+  else if (lessons.length > 0) summary = `Attendance is still to be marked for ${left} of them.`;
+
+  return (
+    <TodayPanel title={title} summary={summary}>
+      {rows.length > 0 && (
+        <ul>
+          {rows.map((r) => (
+            <TodayRow
+              key={r.key}
+              href={`/teacher/attendance?subject=${r.subjectId}`}
+              label={`${r.subjectName}, Class ${r.classLabel}`}
+              detail={r.detail}
+            >
+              <Badge variant={r.marked ? 'success' : 'outline'}>{r.marked ? 'Marked' : 'Not marked'}</Badge>
+            </TodayRow>
+          ))}
+        </ul>
+      )}
+    </TodayPanel>
+  );
 }

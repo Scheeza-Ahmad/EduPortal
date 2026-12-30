@@ -48,6 +48,7 @@ const config: Config = {
           '4': color('chart-4'),
           '5': color('chart-5'),
         },
+        spine: color('spine'),
         sidebar: { DEFAULT: color('sidebar'), foreground: color('sidebar-foreground') },
       },
       fontFamily: {

@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
+import { dateTimeLabel } from '../utils/time';
 import { getMissingJobs } from './registry';
 
 interface HealthReport {
@@ -79,18 +80,18 @@ export function startSystemHealthCheck(): void {
 
       const bodyHtml = emailSection(
         'Failed Checks',
-        `${emailStat('Database', database === 'ok' ? '✅ ok' : '❌ error')}
-         ${emailStat('Cron Jobs', cronJobs === 'ok' ? '✅ ok' : `❌ ${cronJobs}`)}
-         ${emailStat('Email Service', emailService === 'configured' ? '✅ configured' : '❌ not configured')}
-         ${emailStat('Storage Service', storageService === 'configured' ? '✅ configured' : '❌ not configured')}
-         ${emailStat('Timestamp', report.timestamp.toLocaleString())}`
+        `${emailStat('Database', database)}
+         ${emailStat('Cron Jobs', cronJobs)}
+         ${emailStat('Email Service', emailService)}
+         ${emailStat('Storage Service', storageService)}
+         ${emailStat('Timestamp', dateTimeLabel(report.timestamp))}`
       );
 
       await Promise.all(
         superAdmins.map((admin) =>
           sendEmail({
             to: admin.email,
-            subject: '🚨 EduPortal System Alert',
+            subject: 'EduPortal System Alert',
             html: emailLayout({ title: 'System Health Alert', bodyHtml }),
           })
         )

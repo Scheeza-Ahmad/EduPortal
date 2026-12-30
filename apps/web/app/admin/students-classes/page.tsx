@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { Loading } from '@/components/shared/Loading';
 
 type Wing = 'junior' | 'senior' | 'both';
 
@@ -115,7 +116,7 @@ const SENIOR_NUMBERS = [6, 7, 8, 9, 10];
 const SECTION_LETTERS = ['A', 'B', 'C'] as const;
 
 function classLabel(c: { number: number; section: string }): string {
-  return `Class ${c.number} - ${c.section}`;
+  return `Class ${c.number}-${c.section}`;
 }
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -164,7 +165,7 @@ function CapacityBadge({ filled, max }: { filled: number; max: number }) {
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          👥 {filled} / {max} students
+          {filled} / {max} students
         </span>
         {isFull ? (
           <Badge variant="destructive" className="text-xs">
@@ -595,7 +596,7 @@ export default function StudentsClassesPage() {
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base">Class {number}</CardTitle>
               <Button size="sm" onClick={() => openAddSectionDialog(number)}>
-                + Add Section
+                Add Section
               </Button>
             </CardHeader>
             <CardContent>
@@ -633,7 +634,7 @@ export default function StudentsClassesPage() {
                               disabled={isFull}
                               onClick={() => openAddStudentDialog(section.id)}
                             >
-                              + Add Student
+                              Add Student
                             </Button>
                           </span>
                           <Button variant="outline" size="sm" onClick={() => openEditSectionDialog(section)}>
@@ -652,7 +653,9 @@ export default function StudentsClassesPage() {
                         {isExpanded && (
                           <div className="rounded-md border bg-muted/30 p-2">
                             {studentsLoading === section.id ? (
-                              <p className="p-2 text-xs text-muted-foreground">Loading students...</p>
+                              <div className="p-2">
+                                <Loading plain rows={3} />
+                              </div>
                             ) : studentsError[section.id] ? (
                               <div className="space-y-2 p-2">
                                 <p className="text-xs text-destructive">{studentsError[section.id]}</p>
@@ -753,7 +756,7 @@ export default function StudentsClassesPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading classes...</p>
+        <Loading />
       ) : error ? (
         <ErrorState message={error} onRetry={loadClasses} />
       ) : (
@@ -1170,7 +1173,7 @@ export default function StudentsClassesPage() {
 
             {!bulkResult && (
               <Button type="button" variant="outline" onClick={handleBulkPreview} disabled={bulkPreviewing}>
-                {bulkPreviewing ? 'Loading...' : 'Preview'}
+                {bulkPreviewing ? 'Checking...' : 'Preview'}
               </Button>
             )}
 

@@ -24,6 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDateTime } from '@/lib/dates';
 
 interface ClassOption {
   id: string;
@@ -193,15 +197,11 @@ export default function TeacherAnnouncementsPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading announcements...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : announcements.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No announcements for your classes yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No announcements for your classes yet" hint="Use Add Announcement to write to one of your classes." />
       ) : (
         <div className="space-y-3">
           {announcements.map((a) => (
@@ -212,13 +212,12 @@ export default function TeacherAnnouncementsPage() {
                     <CardTitle className="text-base">{a.title}</CardTitle>
                     {a.class && (
                       <Badge variant="outline" className="text-xs">
-                        Class {a.class.number}
-                        {a.class.section}
+                        Class {a.class.number}-{a.class.section}
                       </Badge>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {a.author.name} · {new Date(a.createdAt).toLocaleString()}
+                    {a.author.name} · {formatDateTime(a.createdAt)}
                   </p>
                 </div>
                 {a.authorId === currentUserId && (
@@ -266,8 +265,7 @@ export default function TeacherAnnouncementsPage() {
                 <SelectContent>
                   {classes.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
-                      Class {c.number}
-                      {c.section}
+                      Class {c.number}-{c.section}
                     </SelectItem>
                   ))}
                 </SelectContent>

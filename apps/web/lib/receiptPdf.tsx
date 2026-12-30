@@ -128,7 +128,7 @@ export function ReceiptPdfDocument({
         <View style={styles.row}>
           <Text style={styles.label}>Status:</Text>
           <Text style={styles.value}>
-            {studentFee.status === 'paid' ? '✅ PAID' : studentFee.status.toUpperCase()}
+            {studentFee.status.toUpperCase()}
           </Text>
         </View>
 

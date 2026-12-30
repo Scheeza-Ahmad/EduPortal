@@ -2,13 +2,13 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
+import { formatMonth } from '@/lib/dates';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -25,6 +25,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface Report {
   id: string;
@@ -133,13 +136,11 @@ export default function CoordinatorReportsPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : reports.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">No reports found.</CardContent>
-        </Card>
+        <EmptyState title="No reports found" hint="Reports appear here when teachers submit them. Try another month or status." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -157,7 +158,7 @@ export default function CoordinatorReportsPage() {
               {reports.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.teacher.name}</TableCell>
-                  <TableCell>{r.monthYear}</TableCell>
+                  <TableCell>{formatMonth(r.monthYear)}</TableCell>
                   <TableCell>{r.activitiesCount}</TableCell>
                   <TableCell>{r.attendanceRate}%</TableCell>
                   <TableCell>
@@ -179,7 +180,7 @@ export default function CoordinatorReportsPage() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              Review Report — {reviewTarget?.teacher.name} ({reviewTarget?.monthYear})
+              Review Report — {reviewTarget?.teacher.name} ({formatMonth(reviewTarget?.monthYear ?? '')})
             </DialogTitle>
           </DialogHeader>
           {reviewTarget && (

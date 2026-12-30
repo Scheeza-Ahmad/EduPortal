@@ -41,6 +41,8 @@ import {
 } from '@/components/ui/select';
 import { BrandingEditor, BrandingFormData, EMPTY_BRANDING_FORM } from '@/components/branding/BrandingEditor';
 import { FeaturesEditor } from '@/components/features/FeaturesEditor';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface School {
   id: string;
@@ -364,9 +366,9 @@ export default function SchoolsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading schools...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -421,10 +423,10 @@ export default function SchoolsPage() {
                           Edit
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => openBrandingDialog(school)}>
-                          🎨 Customize
+                          Customize
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => openFeaturesDialog(school)}>
-                          ⚙️ Features
+                          Features
                         </Button>
                         <Button
                           variant={school.admin ? 'outline' : 'default'}
@@ -620,7 +622,7 @@ export default function SchoolsPage() {
                     <SelectTrigger id="school-admin-user">
                       <SelectValue
                         placeholder={
-                          existingUsersLoading ? 'Loading...' : 'Select an existing user'
+                          existingUsersLoading ? 'Getting users...' : 'Select an existing user'
                         }
                       />
                     </SelectTrigger>
@@ -660,7 +662,7 @@ export default function SchoolsPage() {
       <Dialog open={brandingDialogOpen} onOpenChange={setBrandingDialogOpen}>
         <DialogContent className="max-w-2xl">
           {brandingLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading branding...</p>
+            <Loading plain />
           ) : (
             <BrandingEditor
               title={`School Branding — ${brandingSchool?.name ?? ''}`}
@@ -671,6 +673,7 @@ export default function SchoolsPage() {
                 // any school's saved branding.
                 openBrandingPreview({
                   portalName: draft.portalName || brandingSchool?.name || 'EduPortal',
+                  schoolName: brandingSchool?.name,
                   logoUrl: draft.logoUrl || null,
                   primaryColor: draft.primaryColor,
                   sidebarColor: draft.sidebarColor || null,
@@ -692,7 +695,7 @@ export default function SchoolsPage() {
           </DialogHeader>
 
           {featuresLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading features...</p>
+            <Loading plain />
           ) : (
             <>
               <FeaturesEditor values={featuresValues} onToggle={handleToggleFeature} />

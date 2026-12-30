@@ -13,6 +13,7 @@ import {
   pktMonthKey,
   pktMonthStart,
   SCHOOL_TIMEZONE,
+  monthLabel,
 } from '../utils/time';
 import { addMoney, money, percentOf, subtractMoney, toPaisa, fromPaisa } from '../utils/money';
 import { currentFee, daysLate, feeStatus, getLateRule, LateRule, withCurrentFee } from '../utils/fees';
@@ -981,24 +982,27 @@ export async function getPaymentActivity(req: AuthRequest, res: Response): Promi
 
   const payments = await prisma.feePayment.findMany({
     where: { schoolId, paymentDate: { gte: start, lte: end } },
-    select: { paymentDate: true },
+    select: { paymentDate: true, amount: true },
   });
 
   // Bucketed by PKT calendar day (a 2 AM PKT payment belongs to that day,
   // not to the previous UTC day).
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { count: number; paisa: number }>();
   for (let i = 0; i < days; i++) {
-    counts.set(pktDateKey(addDays(start, i)), 0);
+    counts.set(pktDateKey(addDays(start, i)), { count: 0, paisa: 0 });
   }
   for (const p of payments) {
-    const key = pktDateKey(p.paymentDate);
-    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    const day = counts.get(pktDateKey(p.paymentDate));
+    if (!day) continue;
+    day.count += 1;
+    day.paisa += toPaisa(p.amount);
   }
 
-  const activity = Array.from(counts.entries()).map(([date, count]) => ({
+  const activity = Array.from(counts.entries()).map(([date, { count, paisa }]) => ({
     date,
     dayLabel: new Date(`${date}T00:00:00Z`).toLocaleString('en-US', { weekday: 'short', timeZone: 'UTC' }),
     count,
+    amount: fromPaisa(paisa),
   }));
 
   send(res, 200, { activity });
@@ -1194,7 +1198,7 @@ export async function generateFinanceReport(req: AuthRequest, res: Response): Pr
 
   const existing = await prisma.financeReport.findUnique({ where: { schoolId_monthYear: { schoolId, monthYear } } });
   if (existing && existing.status !== 'draft' && !replaceSubmitted) {
-    send(res, 409, undefined, `The report for ${monthYear} is already ${existing.status}. Replacing it makes it a draft again.`);
+    send(res, 409, undefined, `The report for ${monthLabel(monthYear)} is already ${existing.status}. Replacing it makes it a draft again.`);
     return;
   }
 
@@ -1260,7 +1264,7 @@ export async function submitFinanceReport(req: AuthRequest, res: Response): Prom
       data: {
         userId: school.adminId,
         type: 'FINANCE_REPORT_SUBMITTED',
-        message: `Finance report for ${report.monthYear} has been submitted for review.`,
+        message: `Finance report for ${monthLabel(report.monthYear)} has been submitted for review.`,
       },
     });
   }

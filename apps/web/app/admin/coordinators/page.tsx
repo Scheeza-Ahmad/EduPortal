@@ -17,6 +17,9 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDay } from '@/lib/dates';
 
 type Wing = 'junior' | 'senior';
 
@@ -186,7 +189,7 @@ export default function CoordinatorsPage() {
               <div className="text-sm font-medium">{coordinator.name}</div>
               <div className="text-sm text-muted-foreground">{coordinator.email}</div>
               <div className="text-xs text-muted-foreground">
-                Assigned since {new Date(coordinator.createdAt).toLocaleDateString()}
+                Assigned since {formatDay(coordinator.createdAt)}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Badge variant="outline">Classes in {classRange}</Badge>
@@ -220,7 +223,7 @@ export default function CoordinatorsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Coordinators</h1>
-        <Button onClick={() => openDialog()}>+ Add Coordinator</Button>
+        <Button onClick={() => openDialog()}>Add Coordinator</Button>
       </div>
 
       {successMsg && (
@@ -230,9 +233,9 @@ export default function CoordinatorsPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {renderWingCard('junior')}

@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { toDateTimeLocal } from '@/lib/dates';
+import { formatDateTime, formatDay, fromDateTimeLocal, toDateTimeLocal } from '@/lib/dates';
 import Link from 'next/link';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
@@ -34,6 +34,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { FileUploadField } from '@/components/file-upload-field';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 type ActivityType = 'assignment' | 'quiz' | 'project' | 'presentation';
 
@@ -202,7 +204,7 @@ export default function TeacherActivitiesPage() {
       type: form.type,
       title: form.title,
       description: form.description || undefined,
-      dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : undefined,
+      dueDate: form.dueDate ? fromDateTimeLocal(form.dueDate) : undefined,
       totalMarks: Number(form.totalMarks),
       fileUrl: form.fileUrl || undefined,
       isDraft: form.isDraft,
@@ -266,9 +268,9 @@ export default function TeacherActivitiesPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading activities...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -294,11 +296,10 @@ export default function TeacherActivitiesPage() {
                     <TableRow key={activity.id}>
                       <TableCell className="font-medium">{activity.title}</TableCell>
                       <TableCell className="text-muted-foreground">
-                        {activity.subject.name} (Class {activity.subject.class.number}
-                        {activity.subject.class.section})
+                        {activity.subject.name} (Class {activity.subject.class.number}-{activity.subject.class.section})
                       </TableCell>
                       <TableCell>{TYPE_LABELS[activity.type]}</TableCell>
-                      <TableCell>{new Date(activity.dueDate).toLocaleString()}</TableCell>
+                      <TableCell>{formatDateTime(activity.dueDate)}</TableCell>
                       <TableCell>{activity.totalMarks}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
@@ -378,8 +379,7 @@ export default function TeacherActivitiesPage() {
                     ) : (
                       subjects.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
-                          {s.name} (Class {s.class.number}
-                          {s.class.section})
+                          {s.name} (Class {s.class.number}-{s.class.section})
                         </SelectItem>
                       ))
                     )}
@@ -499,7 +499,7 @@ export default function TeacherActivitiesPage() {
           </DialogHeader>
 
           {reuseLoading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <Loading plain />
           ) : reusableActivities.length === 0 ? (
             <p className="text-sm text-muted-foreground">No past activities to reuse yet.</p>
           ) : (
@@ -513,7 +513,7 @@ export default function TeacherActivitiesPage() {
                     <p className="text-sm font-medium">{activity.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {activity.subject.name} · {TYPE_LABELS[activity.type]} ·{' '}
-                      {new Date(activity.dueDate).toLocaleDateString()}
+                      {formatDay(activity.dueDate)}
                     </p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => applyAsTemplate(activity)}>

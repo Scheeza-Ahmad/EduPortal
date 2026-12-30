@@ -10,6 +10,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface SchoolSettings {
   sessionStartMonth: number;
@@ -125,7 +127,7 @@ function SettingsTab() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (loading) return <Loading />;
 
   return (
     <Card>
@@ -251,7 +253,7 @@ function LateFeeTab() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (loading) return <Loading />;
 
   return (
     <Card>
@@ -423,9 +425,9 @@ function DiscountPoliciesTab() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <Loading plain />
         ) : error ? (
-          <p className="text-sm text-destructive">{error}</p>
+          <ErrorState message={error} plain />
         ) : (
           <div className="space-y-3">
             {policies.length === 0 && !addingNew && (
@@ -583,7 +585,7 @@ function DiscountPoliciesTab() {
               </form>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setAddingNew(true)}>
-                + Add New Policy
+                Add New Policy
               </Button>
             )}
           </div>

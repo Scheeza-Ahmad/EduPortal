@@ -30,6 +30,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDay } from '@/lib/dates';
 
 type CalendarType = 'exam' | 'holiday' | 'event';
 
@@ -152,9 +155,9 @@ export default function CalendarPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading calendar...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -181,7 +184,7 @@ export default function CalendarPage() {
                           {entry.type}
                         </Badge>
                       </TableCell>
-                      <TableCell>{new Date(entry.date).toLocaleDateString()}</TableCell>
+                      <TableCell>{formatDay(entry.date)}</TableCell>
                       <TableCell className="text-right">
                         <Button
                           variant="destructive"

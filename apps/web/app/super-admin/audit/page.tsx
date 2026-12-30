@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { codeToWords } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime } from '@/lib/dates';
 
 interface AuditLogEntry {
   id: string;
@@ -115,7 +119,7 @@ export default function AuditLogPage() {
                 <SelectItem value="all">All actions</SelectItem>
                 {ACTIONS.map((a) => (
                   <SelectItem key={a} value={a}>
-                    {a}
+                    {codeToWords(a)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -159,9 +163,9 @@ export default function AuditLogPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <>
               <Table>
@@ -183,13 +187,13 @@ export default function AuditLogPage() {
                   ) : (
                     logs.map((log) => (
                       <TableRow key={log.id}>
-                        <TableCell className="font-medium">{log.action}</TableCell>
+                        <TableCell className="font-medium">{codeToWords(log.action)}</TableCell>
                         <TableCell>{log.targetDisplay}</TableCell>
                         <TableCell className="text-muted-foreground">
                           {log.user?.name ?? log.userId.slice(0, 8)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {new Date(log.createdAt).toLocaleString()}
+                          {formatDateTime(log.createdAt)}
                         </TableCell>
                       </TableRow>
                     ))

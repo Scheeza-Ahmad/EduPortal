@@ -15,6 +15,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDay } from '@/lib/dates';
 
 interface FinanceOfficer {
   id: string;
@@ -146,15 +149,15 @@ export default function FinanceOfficerPage() {
               setShowCreateForm(true);
             }}
           >
-            + Add Another Finance Officer
+            Add Another Finance Officer
           </Button>
         )}
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : (
         <>
           {officers.length > 0 && (
@@ -172,7 +175,7 @@ export default function FinanceOfficerPage() {
                   <CardContent className="space-y-2">
                     <p className="text-sm text-muted-foreground">{officer.email}</p>
                     <p className="text-xs text-muted-foreground">
-                      Created {new Date(officer.createdAt).toLocaleDateString()}
+                      Created {formatDay(officer.createdAt)}
                     </p>
                     <div className="flex gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => openEdit(officer)}>

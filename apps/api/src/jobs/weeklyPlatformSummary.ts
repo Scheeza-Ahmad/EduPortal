@@ -55,7 +55,7 @@ export function startWeeklyPlatformSummary(): void {
         <ul>${newUsersList || '<li>None</li>'}</ul>
         <p><strong>Total submissions this week:</strong> ${submissionsThisWeek}</p>
         <p><strong>Most active school:</strong> ${mostActiveSchool && mostActiveSchool.submissionCount > 0 ? `${escapeHtml(mostActiveSchool.name)} (${mostActiveSchool.submissionCount} submissions)` : 'No submissions recorded this week'}</p>
-        <p><strong>⚠️ Schools with 0 logins this week:</strong></p>
+        <p><strong>Schools with 0 logins this week:</strong></p>
         <ul>${inactiveList}</ul>
       `;
 

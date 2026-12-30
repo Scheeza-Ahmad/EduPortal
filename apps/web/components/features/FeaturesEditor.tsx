@@ -8,14 +8,6 @@ import { FEATURES, FEATURE_CATEGORIES } from '@/lib/features';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-const CATEGORY_ICON: Record<string, string> = {
-  Academic: '📚',
-  Management: '🏢',
-  Finance: '💰',
-  Communication: '📱',
-  Advanced: '🤖',
-};
-
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
   return axiosErr.response?.data?.error ?? fallback;
@@ -62,9 +54,7 @@ export function FeaturesEditor({ values, readOnly, onToggle }: FeaturesEditorPro
         return (
           <Card key={category}>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">
-                {CATEGORY_ICON[category] ?? ''} {category}
-              </CardTitle>
+              <CardTitle className="text-sm">{category}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {items.map((f) => {
@@ -74,12 +64,9 @@ export function FeaturesEditor({ values, readOnly, onToggle }: FeaturesEditorPro
                     key={f.key}
                     className="flex items-start justify-between gap-4 border-b pb-3 last:border-0 last:pb-0"
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="text-lg leading-none">{f.icon}</span>
-                      <div>
-                        <p className="text-sm font-medium">{f.label}</p>
-                        <p className="text-xs text-muted-foreground">{f.description}</p>
-                      </div>
+                    <div>
+                      <p className="text-sm font-medium">{f.label}</p>
+                      <p className="text-xs text-muted-foreground">{f.description}</p>
                     </div>
                     {readOnly ? (
                       <span

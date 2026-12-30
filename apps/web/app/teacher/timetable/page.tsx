@@ -13,6 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface TimetableSlot {
   id: string;
@@ -65,22 +68,18 @@ export default function TeacherTimetablePage() {
       <h1 className="text-xl font-semibold">My Timetable</h1>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading timetable...</p>
+        <Loading />
       ) : error ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
             <Button variant="outline" size="sm" onClick={load}>
               Retry
             </Button>
           </CardContent>
         </Card>
       ) : slots.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No timetable slots assigned to you yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No timetable slots assigned to you yet" hint="Your lessons appear here once the school admin publishes the timetable." />
       ) : (
         <div className="space-y-4">
           {DAY_LABELS.map((day, dayIndex) =>
@@ -108,8 +107,7 @@ export default function TeacherTimetablePage() {
                             </TableCell>
                             <TableCell>{slot.subject.name}</TableCell>
                             <TableCell className="text-muted-foreground">
-                              Class {slot.class.number}
-                              {slot.class.section}
+                              Class {slot.class.number}-{slot.class.section}
                             </TableCell>
                             <TableCell>{slot.room ?? '—'}</TableCell>
                           </TableRow>

@@ -14,6 +14,8 @@ export interface Branding {
   fontFamily: string;
   loginBgColor: string;
   loginMessage: string | null;
+  /** Set at login; the login page shows it under the portal's name. */
+  schoolName?: string | null;
 }
 
 export const defaultBranding: Branding = {
@@ -35,6 +37,13 @@ const UNSET_COLORS = [defaultBranding.primaryColor, '#1a56db', '#18181b'];
 function ownPrimary(b: Branding): string | null {
   const color = b.primaryColor?.toLowerCase();
   return isHexColor(color) && !UNSET_COLORS.includes(color) ? color : null;
+}
+
+/** The accent the school picked: the spine down the side of the portal. */
+function ownSpine(b: Branding): string | null {
+  const color = b.accentColor?.toLowerCase();
+  // '#f97316' is the database default: not a choice.
+  return isHexColor(color) && color !== defaultBranding.accentColor && color !== '#f97316' ? color : null;
 }
 
 /** The sidebar the school picked, or a dark shade of its main colour. */
@@ -78,6 +87,16 @@ function readSchoolBranding(schoolId: string): Branding | null {
   }
 }
 
+/** The look of the school that signed in last on this browser. */
+function readLastBranding(): Branding | null {
+  try {
+    const id = localStorage.getItem(LAST_SCHOOL_KEY);
+    return id ? readSchoolBranding(id) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Opens the login page in a new tab painted with `draft`, without touching
  * any school's saved branding. */
 export function openBrandingPreview(draft: Branding): void {
@@ -115,6 +134,7 @@ export function applyBrandingToDOM(branding: Branding): void {
   // A very dark colour would leave a button invisible on a dark page.
   const primaryDark = primary && readableOn(primary, '#000000', 2.6);
   const sidebar = ownSidebar(branding);
+  const spine = ownSpine(branding);
   const font = BRAND_FONTS[branding.fontFamily];
 
   const variables: Record<string, string | null> = {
@@ -126,6 +146,7 @@ export function applyBrandingToDOM(branding: Branding): void {
     '--brand-ink-dark': primary && readableOn(primary, DARK_CARD),
     '--brand-sidebar': sidebar,
     '--brand-sidebar-foreground': sidebar && textOn(sidebar),
+    '--brand-spine': spine,
     '--brand-font': font ?? null,
   };
   for (const [name, value] of Object.entries(variables)) {
@@ -134,6 +155,7 @@ export function applyBrandingToDOM(branding: Branding): void {
   }
   root.classList.toggle('brand-primary', primary !== null);
   root.classList.toggle('brand-sidebar', sidebar !== null);
+  root.classList.toggle('brand-spine', spine !== null);
 }
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
@@ -143,8 +165,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   // paint and trigger a hydration mismatch.
   const [branding, setBrandingState] = useState<Branding>(defaultBranding);
   const pathname = usePathname();
-  // The login page always shows plain default EduPortal branding — a
-  // school's look only applies once you're inside its portal. `/` also
+  // The login page always has the default EduPortal colours — a school's
+  // colours only apply once you're inside its portal. `/` also
   // redirects straight to /login, so it never needs a real value either.
   const isLoginPage = pathname === null || pathname === '/' || pathname.startsWith('/login');
 
@@ -169,20 +191,15 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       } catch {
         // ignore
       }
+      // The page keeps the EduPortal colours, but greets with the name, logo
+      // and message of the school that signed in last on this browser.
+      setBrandingState(preview ?? readLastBranding() ?? defaultBranding);
       applyBrandingToDOM(preview ?? defaultBranding);
       return;
     }
     // The signed-in user's school decides the look. Before the session is
     // restored, fall back to the school that logged in last on this browser.
-    let id = schoolId;
-    if (!id) {
-      try {
-        id = localStorage.getItem(LAST_SCHOOL_KEY);
-      } catch {
-        id = null;
-      }
-    }
-    const saved = id ? readSchoolBranding(id) : null;
+    const saved = schoolId ? readSchoolBranding(schoolId) : readLastBranding();
     setBrandingState(saved ?? defaultBranding);
     applyBrandingToDOM(saved ?? defaultBranding);
   }, [isLoginPage, schoolId]);

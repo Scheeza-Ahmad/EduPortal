@@ -15,6 +15,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDayRange } from '@/lib/dates';
 
 interface TeacherLeaveRow {
   id: string;
@@ -86,9 +89,9 @@ export default function CoordinatorTeacherLeavesPage() {
       <h1 className="text-xl font-semibold">Teacher Leave Requests</h1>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : (
         <>
           <Card>
@@ -104,7 +107,7 @@ export default function CoordinatorTeacherLeavesPage() {
                         <div>
                           <p className="font-medium">{l.teacherName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {new Date(l.fromDate).toLocaleDateString()} – {new Date(l.toDate).toLocaleDateString()}
+                            {formatDayRange(l.fromDate, l.toDate)}
                           </p>
                         </div>
                         <Badge variant="outline" className={STATUS_STYLE[l.status]}>
@@ -163,7 +166,7 @@ export default function CoordinatorTeacherLeavesPage() {
                         <TableRow key={l.id}>
                           <TableCell className="font-medium">{l.teacherName}</TableCell>
                           <TableCell>
-                            {new Date(l.fromDate).toLocaleDateString()} – {new Date(l.toDate).toLocaleDateString()}
+                            {formatDayRange(l.fromDate, l.toDate)}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={STATUS_STYLE[l.status]}>

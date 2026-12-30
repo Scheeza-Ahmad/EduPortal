@@ -16,6 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime } from '@/lib/dates';
 
 type Audience = 'wing_teachers' | 'wing_students' | 'school_wide';
 
@@ -153,9 +156,9 @@ export default function CoordinatorAnnouncementsPage() {
       </Card>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : announcements.length === 0 ? (
         <p className="text-sm text-muted-foreground">No announcements yet.</p>
       ) : (
@@ -167,7 +170,7 @@ export default function CoordinatorAnnouncementsPage() {
                   <div className="font-medium">{a.title}</div>
                   <p className="mt-1 text-sm text-muted-foreground">{a.body}</p>
                   <div className="mt-2 text-xs text-muted-foreground">
-                    {new Date(a.createdAt).toLocaleString()} — {a.classId ? 'Class' : 'School-wide'}
+                    {formatDateTime(a.createdAt)} — {a.classId ? 'Class' : 'School-wide'}
                   </div>
                 </div>
                 <Button

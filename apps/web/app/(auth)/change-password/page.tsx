@@ -3,13 +3,15 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AxiosError } from 'axios';
-import { Eye, EyeOff, KeyRound } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AuthUser, useAuthStore } from '@/lib/store';
 import { getRoleHome } from '@/lib/roleHome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RegisterCover } from '@/components/register-cover';
+import { Loading } from '@/components/shared/Loading';
 
 interface AuthResponse {
   success: boolean;
@@ -98,7 +100,9 @@ export default function ChangePasswordPage() {
 
   if (restoring) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading...</div>
+      <RegisterCover>
+        <Loading plain rows={3} />
+      </RegisterCover>
     );
   }
 
@@ -106,97 +110,88 @@ export default function ChangePasswordPage() {
   const inputType = showPasswords ? 'text' : 'password';
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
-            <KeyRound className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {forced ? 'Set your own password' : 'Change password'}
-            </h1>
-            {user?.name && <p className="text-xs text-muted-foreground">Signed in as {user.name}</p>}
-          </div>
+    <RegisterCover>
+      <div className="mb-6">
+        <h1 className="text-xl font-semibold">{forced ? 'Set your own password' : 'Change password'}</h1>
+        {user?.name && <p className="mt-1 text-sm text-muted-foreground">Signed in as {user.name}</p>}
+      </div>
+
+      {forced && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Your account was set up with a temporary password. Choose a new one to continue.
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="current-password">{forced ? 'Temporary password' : 'Current password'}</Label>
+          <Input
+            id="current-password"
+            type={inputType}
+            autoComplete="current-password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
         </div>
 
-        {forced && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Your account was set up with a temporary password. Choose a new one to continue.
+        <div className="space-y-2">
+          <Label htmlFor="new-password">New password</Label>
+          <Input
+            id="new-password"
+            type={inputType}
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            aria-describedby="new-password-hint"
+          />
+          <p id="new-password-hint" className="text-xs text-muted-foreground">
+            At least 8 characters.
           </p>
-        )}
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="current-password">{forced ? 'Temporary password' : 'Current password'}</Label>
-            <Input
-              id="current-password"
-              type={inputType}
-              autoComplete="current-password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="new-password">New password</Label>
-            <Input
-              id="new-password"
-              type={inputType}
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              aria-describedby="new-password-hint"
-            />
-            <p id="new-password-hint" className="text-xs text-muted-foreground">
-              At least 8 characters.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirm-password">Confirm new password</Label>
-            <Input
-              id="confirm-password"
-              type={inputType}
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowPasswords((v) => !v)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {showPasswords ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-            {showPasswords ? 'Hide passwords' : 'Show passwords'}
-          </button>
-
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-
-          <Button type="submit" className="w-full" disabled={saving}>
-            {saving ? 'Saving...' : 'Save new password'}
-          </Button>
-        </form>
+        <div className="space-y-2">
+          <Label htmlFor="confirm-password">Confirm new password</Label>
+          <Input
+            id="confirm-password"
+            type={inputType}
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </div>
 
         <button
           type="button"
-          onClick={handleSignOut}
-          className="mt-6 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          onClick={() => setShowPasswords((v) => !v)}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
         >
-          Sign out
+          {showPasswords ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+          {showPasswords ? 'Hide passwords' : 'Show passwords'}
         </button>
-      </div>
-    </div>
+
+        {error && (
+          <p className="text-sm text-destructive-ink" role="alert">
+            {error}
+          </p>
+        )}
+
+        <Button type="submit" className="w-full" disabled={saving}>
+          {saving ? 'Saving...' : 'Save new password'}
+        </Button>
+      </form>
+
+      <button
+        type="button"
+        onClick={handleSignOut}
+        className="mt-6 w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Sign out
+      </button>
+    </RegisterCover>
   );
 }

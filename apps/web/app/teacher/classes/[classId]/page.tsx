@@ -17,6 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface ClassInfo {
   id: string;
@@ -89,11 +91,11 @@ export default function TeacherClassDetailPage() {
       </Link>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading class details...</p>
+        <Loading />
       ) : error ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
             <Button variant="outline" size="sm" onClick={load}>
               Retry
             </Button>
@@ -104,8 +106,7 @@ export default function TeacherClassDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-xl font-semibold">
-                Class {data.class.number}
-                {data.class.section}
+                Class {data.class.number}-{data.class.section}
               </h1>
               <div className="mt-1 flex items-center gap-2">
                 <Badge variant="outline" className="capitalize">

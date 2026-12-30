@@ -162,7 +162,7 @@ export function startSchoolHealthScore(): void {
       const bodyHtml = criticalSchools
         .map((r) =>
           emailSection(
-            `🔴 ${r.schoolName}`,
+            r.schoolName,
             `${emailStat('Score', `${r.score} / 100`)}
              ${emailStat('Attendance', `${r.breakdown.attendanceScore} / 40`)}
              ${emailStat('Submissions', `${r.breakdown.submissionScore} / 30`)}
@@ -175,7 +175,7 @@ export function startSchoolHealthScore(): void {
         superAdmins.map((admin) =>
           sendEmail({
             to: admin.email,
-            subject: '🔴 School Health Alert — EduPortal',
+            subject: 'School Health Alert — EduPortal',
             html: emailLayout({ title: 'School Health Alert', bodyHtml }),
           })
         )

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
 
 type Status = 'present' | 'absent' | 'late' | 'leave' | 'half_day';
 
@@ -98,7 +99,10 @@ export default function AttendancePage() {
       .then((res) => {
         const list = res.data.data.subjects;
         setSubjects(list);
-        if (list.length > 0) setSelectedSubjectId(list[0].id);
+        // The dashboard links to one subject: /teacher/attendance?subject=<id>.
+        const asked = new URLSearchParams(window.location.search).get('subject');
+        const first = list.find((s) => s.id === asked) ?? list[0];
+        if (first) setSelectedSubjectId(first.id);
       })
       .catch(() => setError('Failed to load subjects.'));
   }, []);
@@ -185,8 +189,7 @@ export default function AttendancePage() {
               <SelectContent>
                 {subjects.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} (Class {s.class.number}
-                    {s.class.section})
+                    {s.name} (Class {s.class.number}-{s.class.section})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -216,7 +219,7 @@ export default function AttendancePage() {
           {saveMessage && <p className="mb-3 text-sm text-success-ink">{saveMessage}</p>}
 
           {loadingRoster ? (
-            <p className="text-sm text-muted-foreground">Loading roster...</p>
+            <Loading plain />
           ) : roster.length === 0 ? (
             <p className="text-sm text-muted-foreground">No students in this class yet.</p>
           ) : (
@@ -267,7 +270,7 @@ export default function AttendancePage() {
         </CardHeader>
         <CardContent>
           {loadingReport ? (
-            <p className="text-sm text-muted-foreground">Loading report...</p>
+            <Loading plain />
           ) : report.length === 0 ? (
             <p className="text-sm text-muted-foreground">No attendance data yet this month.</p>
           ) : (

@@ -2,13 +2,17 @@
 
 import useSWR from 'swr';
 import Link from 'next/link';
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { fetcher } from '@/lib/api';
-import { CHART_COLORS } from '@/lib/chartColors';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { formatRelativeDay, daysFromToday, formatDateTime } from '@/lib/dates';
+import { CHART } from '@/lib/chartTheme';
+import { BADGE_INFO, BadgeType } from '@/lib/badges';
+import { TodayPanel, TodayRow } from '@/components/shared/TodayPanel';
+import { StatCard } from '@/components/shared/StatCard';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { LoadingDashboard } from '@/components/shared/Loading';
 
 interface AttendanceStatusCounts {
   present: number;
@@ -18,21 +22,13 @@ interface AttendanceStatusCounts {
   half_day: number;
 }
 
-const ATTENDANCE_DONUT_CONFIG: { key: keyof AttendanceStatusCounts; name: string; color: string }[] = [
-  { key: 'present', name: 'Present', color: CHART_COLORS.good },
-  { key: 'absent', name: 'Absent', color: CHART_COLORS.critical },
-  { key: 'late', name: 'Late', color: CHART_COLORS.warning },
-  { key: 'leave', name: 'Leave', color: CHART_COLORS.series1 },
-  { key: 'half_day', name: 'Half Day', color: '#9333ea' },
+const ATTENDANCE_PARTS: { key: keyof AttendanceStatusCounts; name: string; color: string }[] = [
+  { key: 'present', name: 'Present', color: CHART.good },
+  { key: 'absent', name: 'Absent', color: CHART.bad },
+  { key: 'late', name: 'Late', color: CHART.due },
+  { key: 'leave', name: 'Leave', color: CHART.info },
+  { key: 'half_day', name: 'Half Day', color: CHART.other },
 ];
-
-type BadgeType = 'perfect_week' | 'top_of_class' | 'streak_7';
-
-const BADGE_LABELS: Record<BadgeType, string> = {
-  perfect_week: '🏆 Perfect Week',
-  top_of_class: '⭐ Top of Class',
-  streak_7: '🔥 7-Day Streak',
-};
 
 interface ActivityRow {
   id: string;
@@ -86,75 +82,18 @@ export default function StudentDashboardPage() {
   const subjects = subjectsData?.subjects ?? [];
   const attendanceCounts = attendanceData?.statusCounts ?? null;
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="pb-2">
-                <Skeleton className="h-4 w-32" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-4 w-40" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {Array.from({ length: 3 }).map((_, j) => (
-                  <Skeleton key={j} className="h-5 w-full" />
-                ))}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
+  if (isLoading) return <LoadingDashboard figures={3} />;
   if (error) return <ErrorState message="Failed to load dashboard." onRetry={() => mutate()} />;
   if (!data) return null;
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pending Activities
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{data.pendingActivities.length}</p>
-          </CardContent>
-        </Card>
+      <Today pending={data.pendingActivities} />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Attendance Rate (this month)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{data.attendanceRate}%</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Badges</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{data.badges.length}</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <StatCard label="Work to hand in" value={String(data.pendingActivities.length)} />
+        <StatCard label="Attendance this month" value={`${data.attendanceRate}%`} />
+        <StatCard label="Badges" value={String(data.badges.length)} />
       </div>
 
       {subjects.length > 0 && (
@@ -179,56 +118,20 @@ export default function StudentDashboardPage() {
         </Card>
       )}
 
-      {attendanceCounts && Object.values(attendanceCounts).some((v) => v > 0) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Attendance This Month</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie
-                  data={ATTENDANCE_DONUT_CONFIG.map((c) => ({ name: c.name, value: attendanceCounts[c.key], color: c.color }))}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={55}
-                  outerRadius={85}
-                  paddingAngle={2}
-                >
-                  {ATTENDANCE_DONUT_CONFIG.map((c) => (
-                    <Cell key={c.key} aria-label={`${c.name}: ${attendanceCounts[c.key]}`} fill={c.color} stroke="#fcfcfb" strokeWidth={2} />
-                  ))}
-                </Pie>
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      )}
-
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Upcoming Deadlines (next 7 days)</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {data.upcomingDeadlines.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing due this week.</p>
-            ) : (
-              data.upcomingDeadlines.map((a) => (
-                <div key={a.id} className="flex items-center justify-between text-sm">
-                  <span>
-                    {a.title} <span className="text-muted-foreground">({a.subject.name})</span>
-                  </span>
-                  <span className="text-muted-foreground">
-                    {new Date(a.dueDate).toLocaleDateString()}
-                  </span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+        {attendanceCounts && Object.values(attendanceCounts).some((v) => v > 0) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Attendance This Month</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <BreakdownBar
+                unit="attendance marks"
+                parts={ATTENDANCE_PARTS.map((p) => ({ label: p.name, value: attendanceCounts[p.key], color: p.color }))}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -266,7 +169,7 @@ export default function StudentDashboardPage() {
             <div className="flex flex-wrap gap-2">
               {data.badges.map((b) => (
                 <Badge key={b.id} variant="secondary">
-                  {BADGE_LABELS[b.type]}
+                  {BADGE_INFO[b.type].label}
                 </Badge>
               ))}
             </div>
@@ -274,5 +177,28 @@ export default function StudentDashboardPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** What is due next. */
+function Today({ pending }: { pending: ActivityRow[] }) {
+  const next = pending[0];
+  return (
+    <TodayPanel
+      title={next ? `${next.title} is due ${formatRelativeDay(next.dueDate)}` : 'You have nothing to hand in'}
+      summary={next ? undefined : 'New work from your teachers will appear here.'}
+    >
+      {next && (
+        <ul>
+          {pending.slice(0, 5).map((a) => (
+            <TodayRow key={a.id} href={`/student/subjects/${a.subject.id}`} label={a.title} detail={a.subject.name}>
+              <span className={daysFromToday(a.dueDate) <= 1 ? 'font-medium text-warning-ink' : 'text-muted-foreground'}>
+                {formatDateTime(a.dueDate)}
+              </span>
+            </TodayRow>
+          ))}
+        </ul>
+      )}
+    </TodayPanel>
   );
 }

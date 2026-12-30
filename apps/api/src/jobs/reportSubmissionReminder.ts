@@ -1,23 +1,15 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
+import { monthLabel, pktMonthKey } from '../utils/time';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailList } from '../utils/emailTemplate';
-
-function currentMonthYear(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function monthLabel(): string {
-  return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
-}
 
 export function startReportSubmissionReminder(): void {
   // 25th of every month at 09:00
   schedulePkt('0 9 25 * *', async () => {
     try {
-      const monthYear = currentMonthYear();
+      const monthYear = pktMonthKey();
       const month = monthLabel();
 
       const teachers = await prisma.user.findMany({

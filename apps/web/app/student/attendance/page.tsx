@@ -11,6 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface SubjectAttendance {
   subjectId: string;
@@ -52,8 +54,8 @@ export default function StudentAttendancePage() {
     };
   }, []);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading attendance...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
   if (!data) return null;
 
   return (

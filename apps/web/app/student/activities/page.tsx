@@ -32,6 +32,9 @@ import {
 } from '@/components/ui/select';
 import { AttachmentLink } from '@/components/attachment-link';
 import { FileUploadField } from '@/components/file-upload-field';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime, formatDay } from '@/lib/dates';
 
 type Status = 'pending' | 'submitted' | 'late';
 
@@ -190,9 +193,9 @@ export default function StudentActivitiesPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading activities...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -222,7 +225,7 @@ export default function StudentActivitiesPage() {
                       <TableCell className="text-muted-foreground">
                         {activity.subject.name}
                       </TableCell>
-                      <TableCell>{new Date(activity.dueDate).toLocaleString()}</TableCell>
+                      <TableCell>{formatDateTime(activity.dueDate)}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
                           <Badge variant={STATUS_VARIANTS[activity.status]}>
@@ -253,7 +256,7 @@ export default function StudentActivitiesPage() {
                           <span className="text-sm text-muted-foreground">
                             Submitted{' '}
                             {activity.mySubmission &&
-                              new Date(activity.mySubmission.submittedAt).toLocaleDateString()}
+                              formatDay(activity.mySubmission.submittedAt)}
                           </span>
                         )}
                       </TableCell>

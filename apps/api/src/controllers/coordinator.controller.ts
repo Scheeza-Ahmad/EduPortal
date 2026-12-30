@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { Prisma, ReportStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { dayRangeLabel, MONTH_ERROR, monthKey, pktMonthKey, pktMonthRange } from '../utils/time';
+import { dayRangeLabel, MONTH_ERROR, monthKey, monthLabel, pktMonthKey, pktMonthRange } from '../utils/time';
 import { didAttend } from '../utils/attendance';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
@@ -251,7 +251,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
 
   const { start, end } = pktMonthRange(pktMonthKey());
 
-  const [totalStudents, activitiesThisMonth, activitiesDue, teacherActivity, atRiskResult, pendingReports, recentReports] =
+  const [totalStudents, activitiesThisMonth, activitiesDue, teacherActivity, atRiskResult, reportsToReview, recentReports] =
     await Promise.all([
       classIds.length ? prisma.studentProfile.count({ where: { classId: { in: classIds } } }) : 0,
       teacherIds.length
@@ -271,10 +271,13 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       computeTeacherActivity(teachers),
       computeAtRiskStudents(classIds),
       teacherIds.length
-        ? prisma.monthlyReport.count({
-            where: { teacherId: { in: teacherIds }, monthYear: pktMonthKey(), status: 'submitted' },
+        ? // Any month: a report sent on the 1st for last month still waits.
+          prisma.monthlyReport.findMany({
+            where: { teacherId: { in: teacherIds }, status: 'submitted' },
+            orderBy: { updatedAt: 'asc' },
+            include: { teacher: { select: { name: true } } },
           })
-        : 0,
+        : [],
       teacherIds.length
         ? prisma.monthlyReport.findMany({
             where: { teacherId: { in: teacherIds } },
@@ -284,6 +287,8 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
           })
         : [],
     ]);
+
+  const pendingReports = reportsToReview.length;
 
   let submissionRate = 0;
   if (activitiesDue.length > 0) {
@@ -347,7 +352,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       if (entry && entry.total > 0 && rate < 75) {
         alerts.push({
           type: 'low_attendance',
-          message: `Class ${c.number} - ${c.section} attendance is at ${Math.round(rate)}% this month.`,
+          message: `Class ${c.number}-${c.section} attendance is at ${Math.round(rate)}% this month.`,
           className: `${c.number}-${c.section}`,
         });
       }
@@ -383,7 +388,7 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       const rate =
         records.length > 0
           ? Math.round((records.filter((a) => didAttend(a.status)).length / records.length) * 100)
-          : 0;
+          : null; // no marks that week
       attendanceTrend.push({ weekLabel: `Week ${4 - i}`, attendanceRate: rate });
     }
   }
@@ -402,6 +407,12 @@ export async function getDashboard(req: AuthRequest, res: Response): Promise<voi
       atRiskStudents: atRiskResult.atRisk.length,
     },
     teacherActivity,
+    reportsToReview: reportsToReview.map((r) => ({
+      id: r.id,
+      teacherName: r.teacher.name,
+      monthYear: r.monthYear,
+      submittedAt: r.updatedAt,
+    })),
     recentReports: recentReports.map((r) => ({
       id: r.id,
       teacherName: r.teacher.name,
@@ -515,12 +526,11 @@ export async function remindTeacher(req: AuthRequest, res: Response): Promise<vo
     return;
   }
 
-  const monthLabel = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
   await prisma.notification.create({
     data: {
       userId: teacher.id,
       type: 'MONTHLY_REPORT_REMINDER',
-      message: `Please submit your monthly report for ${monthLabel}.`,
+      message: `Please submit your monthly report for ${monthLabel()}.`,
     },
   });
 
@@ -616,7 +626,7 @@ export async function reviewReport(req: AuthRequest, res: Response): Promise<voi
         data: admins.map((a) => ({
           userId: a.id,
           type: 'MONTHLY_REPORT_FORWARDED',
-          message: `A monthly report for ${report.monthYear} was forwarded by the ${ctx.wingLabel} coordinator.`,
+          message: `A monthly report for ${monthLabel(report.monthYear)} was forwarded by the ${ctx.wingLabel} coordinator.`,
         })),
       });
     }
@@ -941,7 +951,7 @@ export async function submitWingReport(req: AuthRequest, res: Response): Promise
       data: admins.map((a) => ({
         userId: a.id,
         type: 'WING_REPORT_SUBMITTED',
-        message: `${ctx.wingLabel} report for ${monthYear} has been submitted for review.`,
+        message: `${ctx.wingLabel} report for ${monthLabel(monthYear)} has been submitted for review.`,
       })),
     });
   }

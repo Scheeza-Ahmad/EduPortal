@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailList } from '../utils/emailTemplate';
+import { dayLabel } from '../utils/time';
 
 export function startCoordinatorWeeklyAlert(): void {
   // Every Sunday at 10:00 — after schoolHealthScore (09:00)
@@ -37,7 +38,7 @@ export function startCoordinatorWeeklyAlert(): void {
         try {
           await sendEmail({
             to: coordinator.email,
-            subject: `⚠️ Inactive Teachers Alert — ${wingLabel} Wing`,
+            subject: `Inactive Teachers Alert — ${wingLabel} Wing`,
             html: emailLayout({
               title: 'Inactive Teachers Alert',
               bodyHtml: emailSection(
@@ -45,7 +46,7 @@ export function startCoordinatorWeeklyAlert(): void {
                 emailList(
                   inactiveTeachers.map(
                     (t) =>
-                      `${t.name} — ${t.lastLoginAt ? `last active ${t.lastLoginAt.toLocaleDateString()}` : 'never logged in'}`
+                      `${t.name} — ${t.lastLoginAt ? `last active ${dayLabel(t.lastLoginAt)}` : 'never logged in'}`
                   )
                 )
               ),

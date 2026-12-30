@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { monthLabel, pktMonthStart } from '../utils/time';
 import { ATTENDED_STATUSES } from '../utils/attendance';
 import { sendEmail } from '../utils/mailer';
 import { emailLayout, emailList, emailSection, emailStat } from '../utils/emailTemplate';
@@ -17,10 +18,9 @@ export function startMonthlyReport(): void {
 
       // Runs on the 1st, so "this month" would be near-empty if we counted
       // the month that just started — report on the month that just ended.
-      const now = new Date();
-      const periodStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const periodEnd = new Date(now.getFullYear(), now.getMonth(), 1);
-      const monthLabel = periodStart.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      const periodStart = pktMonthStart(new Date(), -1);
+      const periodEnd = pktMonthStart();
+      const month = monthLabel(periodStart);
 
       const [
         totalSchools,
@@ -70,7 +70,7 @@ export function startMonthlyReport(): void {
       );
 
       const bodyHtml = `
-        ${emailStat('Month', monthLabel)}
+        ${emailStat('Month', month)}
         ${emailSection(
           'Platform Overview',
           `${emailStat('Total Schools', totalSchools)}
@@ -104,7 +104,7 @@ export function startMonthlyReport(): void {
         superAdmins.map((admin) =>
           sendEmail({
             to: admin.email,
-            subject: `EduPortal Monthly Report — ${monthLabel}`,
+            subject: `EduPortal Monthly Report — ${month}`,
             html: emailLayout({
               title: 'Monthly Report',
               bodyHtml,

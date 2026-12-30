@@ -3,13 +3,15 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
-import { pktMonthKey } from '@/lib/dates';
+import { pktMonthKey, formatMonth } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface WingSummary {
   monthYear: string;
@@ -93,14 +95,14 @@ export default function CoordinatorWingReportPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : summary ? (
         <>
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">Auto-Generated Summary — {monthYear}</CardTitle>
+              <CardTitle className="text-base">Auto-Generated Summary — {formatMonth(monthYear)}</CardTitle>
               {existing && <Badge variant="outline">{existing.status}</Badge>}
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -15,6 +14,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDay } from '@/lib/dates';
 
 interface Teacher {
   teacherId: string;
@@ -78,8 +81,8 @@ export default function CoordinatorTeachersPage() {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading teachers...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
@@ -116,11 +119,7 @@ export default function CoordinatorTeachersPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No teachers match these filters.
-          </CardContent>
-        </Card>
+        <EmptyState title="No teachers match these filters" hint="Choose All in one of the filters to see more." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -144,7 +143,7 @@ export default function CoordinatorTeachersPage() {
                   <TableCell>{t.classesCount}</TableCell>
                   <TableCell>{t.activitiesThisMonth}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {t.lastLoginAt ? new Date(t.lastLoginAt).toLocaleDateString() : '—'}
+                    {t.lastLoginAt ? formatDay(t.lastLoginAt) : '—'}
                   </TableCell>
                   <TableCell>
                     <StatusPill status={t.activityStatus} />

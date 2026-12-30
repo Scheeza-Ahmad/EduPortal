@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { pktMonthKey } from '@/lib/dates';
+import { pktMonthKey, formatMonth } from '@/lib/dates';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -16,6 +15,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface FeeRow {
   id: string;
@@ -83,7 +85,7 @@ export default function TeacherClassFeesPage() {
             classNumber: fee.classNumber ?? 0,
             section: fee.section ?? '',
           }}
-          monthYear={monthYear}
+          monthYear={formatMonth(monthYear)}
           dueDate={fee.dueDate}
           baseFee={fee.baseFee}
           discountAmount={fee.discountAmount}
@@ -116,15 +118,11 @@ export default function TeacherClassFeesPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : fees.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No fee records for this month.
-          </CardContent>
-        </Card>
+        <EmptyState title="No fee records for this month" hint="Try another month, or ask the finance office." />
       ) : (
         <div className="rounded-md border">
           <Table>

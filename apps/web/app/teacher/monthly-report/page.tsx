@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
-import { pktMonthKey } from '@/lib/dates';
+import { pktMonthKey, formatMonth } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Loading } from '@/components/shared/Loading';
 
 interface Stats {
   activitiesCount: number;
@@ -31,12 +32,6 @@ interface Report {
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
   return axiosErr.response?.data?.error ?? fallback;
-}
-
-function monthYearLabel(monthYear: string): string {
-  const [y, m] = monthYear.split('-').map(Number);
-  if (!y || !m) return monthYear;
-  return new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
 }
 
 export default function TeacherMonthlyReportPage() {
@@ -119,7 +114,7 @@ export default function TeacherMonthlyReportPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Monthly Report — {monthYearLabel(monthYear)}</h1>
+        <h1 className="text-xl font-semibold">Monthly Report — {formatMonth(monthYear)}</h1>
         <div className="space-y-2">
           <Label htmlFor="month">Month</Label>
           <Input id="month" type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
@@ -127,7 +122,7 @@ export default function TeacherMonthlyReportPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : (
         <>
           {stats && (

@@ -14,7 +14,7 @@
 **GitHub:** Scheeza-Ahmad
 **Mode:** Demo for one school | Free tier only | End-to-end complete build
 **Stage:** Feature build done. Now working through the audit fix phases
-(see phases.txt: Fix Phases 1–7 done, Fix Phase 8 next).
+(see phases.txt: Fix Phases 1–8 done, Fix Phase 9 next).
 
 EduPortal is a full-stack school management portal covering:
 authentication, role-based access, student profiles, timetable,
@@ -128,7 +128,8 @@ tested before the next.
 - [x] Fix Phases 1–6 — auth, data integrity, money, sessions, backups/uploads, frontend bugs
 - [x] Seven bugs from the full test, then the small bugs (see phases.txt)
 - [x] Fix Phase 7 — design foundation
-- [ ] Fix Phases 8–9 — page redesign, transitions
+- [x] Fix Phase 8 — page redesign
+- [ ] Fix Phase 9 — transitions
 - [ ] Fix Phase 10 — tests, CI, migration baseline, docs
 
 ---
@@ -140,7 +141,7 @@ eduportal/
 ├── apps/
 │   ├── web/                        # Next.js frontend
 │   │   ├── app/
-│   │   │   ├── (auth)/             # /login, /change-password
+│   │   │   ├── (auth)/             # /login (one step, no role picker), /change-password
 │   │   │   ├── super-admin/        # dashboard, schools, audit, backup
 │   │   │   ├── admin/              # school admin portal
 │   │   │   ├── coordinator/        # coordinator portal
@@ -295,7 +296,9 @@ jobs are listed in jobs/registry.ts.
 ## Key Conventions
 
 - Dates: stored UTC, displayed PKT (UTC+5). Helpers: api `utils/time.ts`,
-  web `lib/dates.ts` (never use the browser's local time for "today")
+  web `lib/dates.ts` (never use the browser's local time for "today", never
+  `toLocaleDateString`). Shown as "3 Jan 2027" (`dayLabel` / `formatDay`) and
+  "January 2027" (`monthLabel` / `formatMonth`), never "2027-01"
 - Money: Decimal(12,2) in the DB, all arithmetic in paisa via
   `utils/money.ts`; Decimals are sent to the web as numbers
 - Late fine / overdue: never read from the row for an unpaid fee — always
@@ -311,11 +314,20 @@ jobs are listed in jobs/registry.ts.
   (`lib/BrandingContext.tsx`, `lib/color.ts`); fonts are in `app/fonts`
 - Forms: every field has a `<Label htmlFor>` or an `aria-label`
 - Pages must fit 375px: wide tables scroll inside their own box
-- Charts: use `components/recharts.tsx`; never wrap single recharts pieces
+- Charts: use `components/recharts.tsx`; never wrap single recharts pieces.
+  Colours and axes from `lib/chartTheme.ts`; parts of a whole = `BreakdownBar`,
+  not a donut
+- Page states (`components/shared`): `Loading` / `LoadingDashboard` skeletons
+  (never "Loading..." text), `EmptyState` with a hint, `ErrorState` with retry
+- Dashboards start with a `TodayPanel`: today's most useful thing (its title
+  is the page's h1)
+- No emoji in the UI or in emails: lucide icons
 - Emails: every value put into HTML goes through `escapeHtml` /
   the `emailTemplate.ts` helpers
 - Branding: cached per school in localStorage (`school_branding:<schoolId>`);
-  the login page always shows the default look
+  the login page keeps the default colours, but shows the name, logo and
+  message of the school that signed in last on that browser. The accent
+  colour is the stripe down the side (`--spine`)
 - Files: uploaded to Cloudinary, only URL stored in DB
 - Deletes: always soft (isActive = false), never hard delete
 - Pagination: all list endpoints support ?page=1&limit=20
@@ -350,7 +362,8 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] Fix Phases 1–6 merged to main
 - [x] Seven bugs from the full test fixed, and the small bugs after them
 - [x] Fix Phase 7 — design foundation: tokens, shared shell, fonts, a11y, phones
-- [ ] Fix Phase 8 — page redesign (next)
+- [x] Fix Phase 8 — page redesign: login, dashboards, charts, icons, dates
+- [ ] Fix Phase 9 — transitions & motion (next)
 
 ---
 

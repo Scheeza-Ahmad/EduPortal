@@ -28,6 +28,9 @@ import {
 } from '@/components/ui/dialog';
 import { AttachmentLink } from '@/components/attachment-link';
 import { FileUploadField } from '@/components/file-upload-field';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime, formatDay } from '@/lib/dates';
 
 type Status = 'pending' | 'submitted' | 'late';
 
@@ -171,11 +174,11 @@ export default function StudentSubjectPage() {
       </Link>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading subject...</p>
+        <Loading />
       ) : error ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
             <Button variant="outline" size="sm" onClick={load}>
               Retry
             </Button>
@@ -217,7 +220,7 @@ export default function StudentSubjectPage() {
                             {activity.title}
                             <AttachmentLink url={activity.fileUrl} className="mt-1 flex text-xs font-normal" />
                           </TableCell>
-                          <TableCell>{new Date(activity.dueDate).toLocaleString()}</TableCell>
+                          <TableCell>{formatDateTime(activity.dueDate)}</TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
                               <Badge variant={STATUS_VARIANTS[activity.status]}>
@@ -258,7 +261,7 @@ export default function StudentSubjectPage() {
                               <span className="text-sm text-muted-foreground">
                                 Submitted{' '}
                                 {activity.mySubmission &&
-                                  new Date(activity.mySubmission.submittedAt).toLocaleDateString()}
+                                  formatDay(activity.mySubmission.submittedAt)}
                               </span>
                             )}
                           </TableCell>

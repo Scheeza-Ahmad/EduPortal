@@ -27,6 +27,11 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime } from '@/lib/dates';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { CHART } from '@/lib/chartTheme';
 
 interface Grade {
   id: string;
@@ -174,14 +179,13 @@ export default function ActivitySubmissionsPage() {
           </h1>
           {activity && (
             <p className="text-sm text-muted-foreground">
-              {activity.subject.name} (Class {activity.subject.class.number}
-              {activity.subject.class.section}) · Due{' '}
-              {new Date(activity.dueDate).toLocaleString()} · Out of {activity.totalMarks}
+              {activity.subject.name} (Class {activity.subject.class.number}-{activity.subject.class.section}) · Due{' '}
+              {formatDateTime(activity.dueDate)} · Out of {activity.totalMarks}
             </p>
           )}
         </div>
         <Button variant="outline" onClick={openAiInsight}>
-          🤖 AI Grade Insight
+          AI Grade Insight
         </Button>
       </div>
 
@@ -191,9 +195,9 @@ export default function ActivitySubmissionsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading submissions...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -222,7 +226,7 @@ export default function ActivitySubmissionsPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground">
-                            {new Date(submission.submittedAt).toLocaleString()}
+                            {formatDateTime(submission.submittedAt)}
                           </span>
                           {submission.isLate && (
                             <Badge variant="destructive" className="text-xs">
@@ -326,10 +330,10 @@ export default function ActivitySubmissionsPage() {
       <Dialog open={aiDialogOpen} onOpenChange={setAiDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>🤖 AI Grade Insight — {activity?.title ?? 'Activity'}</DialogTitle>
+            <DialogTitle>AI Grade Insight — {activity?.title ?? 'Activity'}</DialogTitle>
           </DialogHeader>
           {aiLoading ? (
-            <p className="text-sm text-muted-foreground">Analyzing grades...</p>
+            <Loading plain />
           ) : !aiInsight || !aiInsight.stats || !aiInsight.distribution || !aiInsight.suggestion ? (
             <p className="text-sm text-muted-foreground">
               {aiInsight?.reason ?? 'Not enough graded submissions yet.'}
@@ -359,12 +363,15 @@ export default function ActivitySubmissionsPage() {
 
               <div>
                 <div className="mb-2 font-semibold">Grade Distribution</div>
-                <div className="space-y-1 rounded-md border p-3">
-                  <div>🟢 Excellent ({aiInsight.suggestion.excellent}): {aiInsight.distribution.excellent} students</div>
-                  <div>🔵 Good ({aiInsight.suggestion.good}): {aiInsight.distribution.good} students</div>
-                  <div>🟡 Average ({aiInsight.suggestion.average}): {aiInsight.distribution.average} students</div>
-                  <div>🔴 Needs Work ({aiInsight.suggestion.needsWork}): {aiInsight.distribution.needsWork} students</div>
-                </div>
+                <BreakdownBar
+                  unit="graded students"
+                  parts={[
+                    { label: `Excellent (${aiInsight.suggestion.excellent})`, value: aiInsight.distribution.excellent, color: CHART.good },
+                    { label: `Good (${aiInsight.suggestion.good})`, value: aiInsight.distribution.good, color: CHART.info },
+                    { label: `Average (${aiInsight.suggestion.average})`, value: aiInsight.distribution.average, color: CHART.due },
+                    { label: `Needs work (${aiInsight.suggestion.needsWork})`, value: aiInsight.distribution.needsWork, color: CHART.bad },
+                  ]}
+                />
               </div>
 
               {activity && (

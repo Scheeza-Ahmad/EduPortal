@@ -22,17 +22,19 @@ export function pktMonthKey(at: Date = new Date()): string {
   return pktTodayKey(at).slice(0, 7);
 }
 
-/**
- * An ISO timestamp from the API in the form a `<input type="datetime-local">`
- * expects ("YYYY-MM-DDTHH:mm"), in the browser's local time. Slicing the ISO
- * string shows the UTC time as if it were local, so every edit-and-save
- * moved the due date 5 hours earlier.
- */
+const PKT_OFFSET_MS = 5 * 60 * 60 * 1000; // no daylight saving
+
+/** An ISO timestamp as Pakistan time for an `<input type="datetime-local">`
+ * ("YYYY-MM-DDTHH:mm"). */
 export function toDateTimeLocal(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
+  const at = new Date(iso).getTime();
+  return Number.isNaN(at) ? '' : new Date(at + PKT_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** What was typed into such an input, as the ISO timestamp to send. The time
+ * means Pakistan time, whatever the clock of this computer is set to. */
+export function fromDateTimeLocal(value: string): string {
+  return new Date(`${value}:00+05:00`).toISOString();
 }
 
 const dayFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -42,9 +44,9 @@ const dayFormatter = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
-/** "3 Jan 2027" in Pakistan time. */
-export function formatDay(iso: string): string {
-  return dayFormatter.format(new Date(iso));
+/** "3 Jan 2027" in Pakistan time, or a dash when there is no date. */
+export function formatDay(iso: string | null | undefined): string {
+  return iso ? dayFormatter.format(new Date(iso)) : '—';
 }
 
 /** One day, or "3 Jan 2027 – 5 Jan 2027". */
@@ -63,7 +65,41 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   hour12: true,
 });
 
-/** "3 Jan 2027, 5:30 pm" in Pakistan time. */
-export function formatDateTime(iso: string): string {
-  return dateTimeFormatter.format(new Date(iso));
+/** "3 Jan 2027, 5:30 pm" in Pakistan time, or a dash when there is no date. */
+export function formatDateTime(iso: string | null | undefined): string {
+  return iso ? dateTimeFormatter.format(new Date(iso)) : '—';
+}
+
+const weekdayFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SCHOOL_TIMEZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+/** "Wednesday, 30 December" in Pakistan time; today unless given a date. */
+export function formatWeekday(at: Date | string = new Date()): string {
+  return weekdayFormatter.format(new Date(at)).replace(/^(\w+) /, '$1, ');
+}
+
+const monthFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+/** "December 2026" for a "YYYY-MM" month. */
+export function formatMonth(key: string): string {
+  return /^\d{4}-\d{2}$/.test(key) ? monthFormatter.format(new Date(`${key}-01T00:00:00Z`)) : key;
+}
+
+/** Whole days from today to `iso` in Pakistan: 0 today, 1 tomorrow, -1 yesterday. */
+export function daysFromToday(iso: string): number {
+  const day = (at: Date) => Date.parse(`${pktTodayKey(at)}T00:00:00Z`);
+  return Math.round((day(new Date(iso)) - day(new Date())) / 86_400_000);
+}
+
+/** "today", "tomorrow", "in 3 days", "2 days ago". */
+export function formatRelativeDay(iso: string): string {
+  const days = daysFromToday(iso);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
 }

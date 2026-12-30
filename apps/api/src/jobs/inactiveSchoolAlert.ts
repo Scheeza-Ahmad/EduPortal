@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { emailLayout, emailSection, emailStat } from '../utils/emailTemplate';
+import { dayLabel, monthLabel } from '../utils/time';
 
 export function startInactiveSchoolAlert(): void {
   // 15th of every month at 09:00
@@ -60,13 +61,13 @@ export function startInactiveSchoolAlert(): void {
         (s): s is NonNullable<typeof s> => s !== null
       );
 
-      const monthLabel = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      const month = monthLabel();
 
       const bodyHtml =
         inactive.length === 0
-          ? `<p style="margin:0;font-size:14px;">All schools are active this month! 🎉</p>`
+          ? `<p style="margin:0;font-size:14px;">All schools are active this month!</p>`
           : `
-            ${emailStat('Month', monthLabel)}
+            ${emailStat('Month', month)}
             ${emailStat('Inactive schools found', inactive.length)}
             ${inactive
               .map((s) =>
@@ -75,7 +76,7 @@ export function startInactiveSchoolAlert(): void {
                   `${emailStat('Last login', 'Never (in last 30 days)')}
                    ${emailStat(
                      'Last activity created',
-                     s.lastActivityDate ? new Date(s.lastActivityDate).toLocaleDateString() : 'Never'
+                     s.lastActivityDate ? dayLabel(new Date(s.lastActivityDate)) : 'Never'
                    )}
                    ${emailStat('Total users', s.totalUsers)}
                    ${emailStat('Total activities ever', s.totalActivitiesEver)}
@@ -89,7 +90,7 @@ export function startInactiveSchoolAlert(): void {
         superAdmins.map((admin) =>
           sendEmail({
             to: admin.email,
-            subject: '📊 Inactive Schools Report — EduPortal',
+            subject: 'Inactive Schools Report — EduPortal',
             html: emailLayout({ title: 'Inactive Schools Report', bodyHtml }),
           })
         )

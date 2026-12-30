@@ -30,6 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface ClassOption {
   id: string;
@@ -38,7 +40,7 @@ interface ClassOption {
 }
 
 function classLabel(c: ClassOption): string {
-  return `Class ${c.number} - ${c.section}`;
+  return `Class ${c.number}-${c.section}`;
 }
 
 interface SubjectOption {
@@ -351,9 +353,9 @@ export default function TimetablePage() {
               Create a class first on the Students & Classes page.
             </p>
           ) : loading ? (
-            <p className="text-sm text-muted-foreground">Loading timetable...</p>
+            <Loading plain />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState message={error} plain />
           ) : (
             <Table>
               <TableHeader>
@@ -452,7 +454,7 @@ export default function TimetablePage() {
               </Select>
               {conflictWarning && (
                 <p className="rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2 text-sm text-destructive-ink">
-                  ⚠️ {conflictWarning}
+                  {conflictWarning}
                 </p>
               )}
             </div>
@@ -538,7 +540,7 @@ export default function TimetablePage() {
           {autoGenConfirmed ? (
             <div className="space-y-3">
               <p className="text-sm text-success-ink">
-                ✅ Timetable saved and published! ({autoGenConfirmed.slotCount} slots) Students and
+                Timetable saved and published. ({autoGenConfirmed.slotCount} slots) Students and
                 teachers can now see it.
               </p>
               <DialogFooter>
@@ -548,12 +550,12 @@ export default function TimetablePage() {
           ) : autoGenResult ? (
             <div className="space-y-3">
               <p className="text-sm font-medium text-warning-ink">
-                📋 Preview — this timetable has NOT been saved yet.
+                This is a preview. The timetable is not saved yet.
               </p>
               <p className="text-sm text-muted-foreground">
                 Generated {autoGenResult.generated} slot{autoGenResult.generated === 1 ? '' : 's'}.
                 {autoGenResult.skipped > 0 && (
-                  <> ⚠️ {autoGenResult.skipped} subject{autoGenResult.skipped === 1 ? '' : 's'} skipped.</>
+                  <> {autoGenResult.skipped} subject{autoGenResult.skipped === 1 ? '' : 's'} skipped.</>
                 )}
               </p>
 
@@ -649,11 +651,12 @@ export default function TimetablePage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                <li>✓ Use your school timing settings</li>
-                <li>✓ Distribute subjects across the week</li>
-                <li>✓ Check for teacher conflicts</li>
-                <li>✓ Replace existing timetable for this class</li>
+              <p className="text-sm">A new timetable for this class will:</p>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                <li>Use your school timing settings</li>
+                <li>Distribute subjects across the week</li>
+                <li>Check for teacher conflicts</li>
+                <li>Replace the existing timetable for this class</li>
               </ul>
               <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-ink">
                 Warning: This will clear existing slots for this class.

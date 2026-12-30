@@ -6,6 +6,9 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 interface ClassItem {
   id: string;
@@ -45,19 +48,15 @@ export default function MyClassesPage() {
     return subjects.filter((s) => s.classId === classId);
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading your classes...</p>;
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (loading) return <Loading />;
+  if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">My Classes</h1>
 
       {classes.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            You aren&apos;t assigned to any classes yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="You aren&apos;t assigned to any classes yet" hint="The school admin assigns classes and subjects." />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((c) => (
@@ -66,8 +65,7 @@ export default function MyClassesPage() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">
-                    Class {c.number}
-                    {c.section}
+                    Class {c.number}-{c.section}
                   </CardTitle>
                   <Badge variant="outline" className="capitalize">
                     {c.wing} wing

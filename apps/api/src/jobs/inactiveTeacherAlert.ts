@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
 import { escapeHtml } from '../utils/emailTemplate';
+import { dateTimeLabel } from '../utils/time';
 
 export function startInactiveTeacherAlert(): void {
   // Every Sunday at 10:00
@@ -28,7 +29,7 @@ export function startInactiveTeacherAlert(): void {
           if (!admin) return;
 
           const lastSeen = teacher.lastLoginAt
-            ? `Last seen: ${teacher.lastLoginAt.toLocaleString()}.`
+            ? `Last seen: ${dateTimeLabel(teacher.lastLoginAt)}.`
             : 'They have never logged in.';
 
           try {

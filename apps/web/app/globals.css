@@ -52,12 +52,13 @@
     --input: #97a1b3;
     --ring: #2f5d9e;
     --chart-1: #2f5d9e;
-    --chart-2: #e0a526;
+    --chart-2: #c98a00;
     --chart-3: #2a7a4b;
     --chart-4: #c23b2a;
-    --chart-5: #76498a;
+    --chart-5: #7b4a92;
     --radius: 0.5rem;
     --sidebar: #1e2a44; /* the register's cover */
+    --spine: #e0a526; /* its cloth spine */
     --sidebar-foreground: #f2f5fa;
   }
   .dark {
@@ -99,11 +100,11 @@
     --border: #2d3950;
     --input: #5f6d87;
     --ring: #9bbdea;
-    --chart-1: #7fa8de;
-    --chart-2: #e8b341;
-    --chart-3: #6cc38f;
-    --chart-4: #ef8070;
-    --chart-5: #bf95d2;
+    --chart-1: #5a8ee0;
+    --chart-2: #c98f1c;
+    --chart-3: #35a06c;
+    --chart-4: #d9604f;
+    --chart-5: #a877c0;
     --sidebar: #0b101b;
     --sidebar-foreground: #e6eaf2;
   }
@@ -128,6 +129,10 @@
 .brand-sidebar {
   --sidebar: var(--brand-sidebar);
   --sidebar-foreground: var(--brand-sidebar-foreground);
+}
+
+.brand-spine {
+  --spine: var(--brand-spine);
 }
 
 /* A hidden chart tooltip must not widen the page on a phone. */

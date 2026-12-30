@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -24,6 +23,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDayRange } from '@/lib/dates';
 
 interface TeacherLeaveRow {
   id: string;
@@ -99,19 +102,15 @@ export default function MyLeavePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">My Leave Applications</h1>
-        <Button onClick={openDialog}>+ Apply for Leave</Button>
+        <Button onClick={openDialog}>Apply for Leave</Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : leaves.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No leave applications yet.
-          </CardContent>
-        </Card>
+        <EmptyState title="No leave applications yet" hint="Use Apply for Leave to send one to your coordinator." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -127,7 +126,7 @@ export default function MyLeavePage() {
               {leaves.map((l) => (
                 <TableRow key={l.id}>
                   <TableCell>
-                    {new Date(l.fromDate).toLocaleDateString()} – {new Date(l.toDate).toLocaleDateString()}
+                    {formatDayRange(l.fromDate, l.toDate)}
                   </TableCell>
                   <TableCell className="max-w-[240px] truncate">{l.reason}</TableCell>
                   <TableCell>

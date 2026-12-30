@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -23,6 +22,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDayRange } from '@/lib/dates';
 
 interface LeaveRequestRow {
   id: string;
@@ -106,15 +109,11 @@ export default function TeacherLeaveRequestsPage() {
       <h1 className="text-xl font-semibold">Leave Requests</h1>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : requests.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-            No leave requests from your students.
-          </CardContent>
-        </Card>
+        <EmptyState title="No leave requests from your students" hint="You get a notification when a student asks for leave." />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -137,7 +136,7 @@ export default function TeacherLeaveRequestsPage() {
                   </TableCell>
                   <TableCell>{r.classLabel}</TableCell>
                   <TableCell>
-                    {new Date(r.startDate).toLocaleDateString()} – {new Date(r.endDate).toLocaleDateString()}
+                    {formatDayRange(r.startDate, r.endDate)}
                   </TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.reason}</TableCell>
                   <TableCell>
@@ -178,8 +177,7 @@ export default function TeacherLeaveRequestsPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Dates: </span>
-                  {new Date(reviewTarget.startDate).toLocaleDateString()} –{' '}
-                  {new Date(reviewTarget.endDate).toLocaleDateString()}
+                  {formatDayRange(reviewTarget.startDate, reviewTarget.endDate)}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Reason: </span>

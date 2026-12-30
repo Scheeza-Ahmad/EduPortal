@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 8 — see "AUDIT FIX PHASES"
-      (Fix Phases 1–6 DONE, 2026-12-07; Fix Phase 7 DONE, 2026-12-30)
+  >>> ACTIVE: FIX PHASE 9 — see "AUDIT FIX PHASES"
+      (Fix Phases 1–6 DONE, 2026-12-07; Fix Phases 7–8 DONE, 2026-12-30)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -628,25 +628,48 @@ Status: DONE + TESTED (2026-12-30) — branch fix/phase-7-design.
 
 ----------------------------------------------------------------
 FIX PHASE 8 — PAGE REDESIGN
-Status: PENDING
+Status: DONE + TESTED (2026-12-30) — branch fix/phase-8-pages.
+        No database change.
 ----------------------------------------------------------------
 
-  [ ] D6  Single-step login (no role picker; school logo + name;
-          user lands in the right portal automatically).
-  [ ] D4  Skeleton loaders replace all 42 "Loading..." texts;
-          clear empty and error states.
-  [ ] D3  Charts use theme colours (readable in dark mode, follow
-          branding).
-  [ ] D5  Lucide icons replace all emoji icons.
-  [ ] D10 All dates shown in PKT with one consistent format.
-  [ ]     Dashboards lead with today's most useful item:
-          admin = today's attendance, teacher = classes + ungraded
-          work, student = what's due next, finance = today's
-          collections, coordinator = pending reports.
+  [x] D6  Single-step login: email + password, no role picker; everyone
+          lands in their own portal. Greets with the name, logo and login
+          message of the school that signed in last on this browser.
+          Looks like the cover of a school register
+          (components/register-cover.tsx), as does /change-password.
+  [x] D4  Skeletons replace every "Loading..." text (Loading,
+          LoadingDashboard). Empty pages say what will appear and what to
+          do (EmptyState); errors always have "Try again" (ErrorState).
+  [x] D3  Charts take colours from lib/chartTheme.ts: dark mode, school
+          colour, order checked for colour-blind readers. The donuts are
+          now one labelled bar (BreakdownBar).
+  [x] D5  Lucide icons replace all emoji.
+  [x] D10 Every date and month in Pakistan time, one format (3 Jan 2027,
+          January 2027), also in notifications and emails.
+  [x]     Dashboards open with a TodayPanel: admin = attendance today and
+          classes still to mark; teacher = today's lessons + work to
+          grade; student = what is due next; finance = money taken today;
+          coordinator = reports to review.
 
-  Test:
-    - Every page checked on desktop + mobile width (375px).
-    - No emoji icons, no "Loading..." text left (grep).
+  Also fixed on the way:
+    - Coordinator: only this month's reports counted as pending, so one
+      sent on the 1st for last month was never shown as waiting.
+    - Teacher: the "to grade" number counted deleted activities.
+    - Student: attendance percentage and the counts beside it disagreed.
+    - Trend charts drew 0% for weeks without any attendance.
+    - Month names (reminders, growth chart, emails) used the server's
+      clock; now Pakistan time.
+    - "Accent Color" in the branding editor did nothing: it now colours
+      the side stripe. "Login Background" did nothing: removed from the
+      editor (the DB field stays).
+
+  Tests:
+    - API: 1,692 checks in 11 suites, incl. the new dashboard numbers
+      compared with the database.
+    - Built website, Edge: 60 pages of all 6 roles, light + dark + 375px
+      (errors, width, axe WCAG A/AA); login, setup link, first-login
+      password, branding, keyboard, Urdu; click-through journeys.
+    - Not tested: real email, real upload, the scheduled jobs themselves.
 
 ----------------------------------------------------------------
 FIX PHASE 9 — TRANSITIONS & MOTION

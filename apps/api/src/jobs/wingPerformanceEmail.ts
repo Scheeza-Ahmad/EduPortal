@@ -1,5 +1,6 @@
 import { schedulePkt } from './schedule';
 import { prisma } from '../utils/prisma';
+import { monthLabel, pktMonthKey, pktMonthStart } from '../utils/time';
 import { didAttend } from '../utils/attendance';
 import { sendEmail } from '../utils/mailer';
 import { auditLog } from '../utils/audit';
@@ -13,14 +14,13 @@ function wingClassNumbers(wing: WingValue): number[] {
 
 /** Previous calendar month's [start, end) range and its "YYYY-MM" key. */
 function previousMonth(): { start: Date; end: Date; monthYear: string; label: string } {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const end = new Date(now.getFullYear(), now.getMonth(), 1);
+  const start = pktMonthStart(new Date(), -1);
+  const end = pktMonthStart();
   return {
     start,
     end,
-    monthYear: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
-    label: start.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+    monthYear: pktMonthKey(start),
+    label: monthLabel(start),
   };
 }
 

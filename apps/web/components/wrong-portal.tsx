@@ -27,7 +27,7 @@ export function WrongPortalAccess({ role }: { role: string }) {
         <p className="mt-1 text-sm text-muted-foreground">Redirecting you to your portal...</p>
       </div>
       <Button asChild>
-        <Link href={destination}>Go to your portal →</Link>
+        <Link href={destination}>Go to your portal</Link>
       </Button>
     </div>
   );

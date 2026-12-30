@@ -8,6 +8,9 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 const PAGE_SIZE = 50;
 
@@ -121,18 +124,16 @@ export function NotificationsPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading notifications...</p>
+        <Loading />
       ) : loadError ? (
         <div className="flex items-center gap-3">
-          <p className="text-sm text-destructive">{loadError}</p>
+          <ErrorState message={loadError} />
           <Button variant="outline" size="sm" onClick={loadFirstPage}>
             Retry
           </Button>
         </div>
       ) : notifications.length === 0 ? (
-        <Card>
-          <CardContent className="pt-5 text-center text-sm text-muted-foreground">No notifications yet.</CardContent>
-        </Card>
+        <EmptyState title="No notifications yet" hint="Announcements, grades and requests for you will appear here." />
       ) : (
         <div className="space-y-2">
           {notifications.map((n) => (
@@ -160,7 +161,7 @@ export function NotificationsPage() {
           ))}
           {notifications.length < total && (
             <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? 'Loading...' : 'Show older'}
+              {loadingMore ? 'Getting older ones...' : 'Show older'}
             </Button>
           )}
         </div>

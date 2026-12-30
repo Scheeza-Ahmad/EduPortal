@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
-import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart, pktMonthStart } from '../utils/time';
+import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart, pktMonthStart, SCHOOL_TIMEZONE } from '../utils/time';
 import { send } from '../utils/response';
 import { auditLog } from '../utils/audit';
 import { AuthRequest } from '../middleware/auth';
@@ -80,9 +80,9 @@ async function buildUserGrowth() {
   const months: { label: string; boundary: Date }[] = [];
   const now = new Date();
   for (let i = 5; i >= 0; i--) {
-    const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const boundary = new Date(now.getFullYear(), now.getMonth() - i + 1, 1); // start of the next month
-    months.push({ label: monthStart.toLocaleString('en-US', { month: 'short' }), boundary });
+    const monthStart = pktMonthStart(now, -i);
+    const boundary = pktMonthStart(now, 1 - i); // start of the next month
+    months.push({ label: monthStart.toLocaleString('en-US', { month: 'short', timeZone: SCHOOL_TIMEZONE }), boundary });
   }
 
   // Cumulative headcount as of the end of each of the last 6 months.

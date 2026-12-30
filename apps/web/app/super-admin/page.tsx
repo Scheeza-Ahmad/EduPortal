@@ -5,15 +5,19 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { openBrandingPreview } from '@/lib/BrandingContext';
 import { Recharts } from '@/components/recharts';
-import { CHART_COLORS } from '@/lib/chartColors';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
-import { cn } from '@/lib/utils';
+import { cn, codeToWords } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/shared/ErrorState';
+import { formatDateTime, formatDay } from '@/lib/dates';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { ChevronDown, ChevronUp, ClipboardCheck, LucideIcon, School, Settings, User } from 'lucide-react';
+import { CHART, chartAxis, chartGrid, chartLegend, chartTooltip, chartValueAxis } from '@/lib/chartTheme';
+import { LoadingDashboard } from '@/components/shared/Loading';
 
 // ---------------------------------------------------------------
 // Types
@@ -95,11 +99,11 @@ function formatTimeAgo(iso: string): string {
   return `${days}d ago`;
 }
 
-function actionIcon(action: string, targetTable: string | null): string {
-  if (action.includes('SCHOOL') || targetTable === 'School') return '🏫';
-  if (action.includes('GRADE') || targetTable === 'Grade') return '📊';
-  if (['BACKUP', 'IMPERSONATE'].some((a) => action.includes(a))) return '⚙️';
-  return '👤';
+function actionIcon(action: string, targetTable: string | null): LucideIcon {
+  if (action.includes('SCHOOL') || targetTable === 'School') return School;
+  if (action.includes('GRADE') || targetTable === 'Grade') return ClipboardCheck;
+  if (['BACKUP', 'IMPERSONATE'].some((a) => action.includes(a))) return Settings;
+  return User;
 }
 
 function formatBytes(bytes: number): string {
@@ -151,6 +155,12 @@ function StatCard({
 // ---------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------
+
+const GROWTH_LINES = [
+  { key: 'students', name: 'Students', color: CHART.series[0] },
+  { key: 'teachers', name: 'Teachers', color: CHART.series[1] },
+  { key: 'admins', name: 'Admins', color: CHART.series[2] },
+];
 
 type SortKey = 'name' | 'studentCount' | 'teacherCount' | 'submissionCount' | 'lastActive';
 
@@ -211,6 +221,7 @@ export default function SuperAdminDashboardPage() {
       // branding, so this session and real school users are never disturbed.
       openBrandingPreview({
         portalName: b.portalName || school.name,
+        schoolName: school.name,
         logoUrl: b.logoUrl ?? null,
         primaryColor: b.primaryColor || '#1a56db',
         sidebarColor: b.sidebarColor ?? null,
@@ -275,16 +286,16 @@ export default function SuperAdminDashboardPage() {
       .join(' · ');
   }, [stats]);
 
-  const submissionDonutData = useMemo(() => {
+  const submissionParts = useMemo(() => {
     if (!analytics) return [];
     const { onTime, late, pending } = analytics.submissionRate;
     return [
-      { name: 'On Time', value: onTime, color: CHART_COLORS.good },
-      { name: 'Late', value: late, color: CHART_COLORS.critical },
-      { name: 'Pending', value: pending, color: CHART_COLORS.warning },
+      { label: 'On time', value: onTime, color: CHART.good },
+      { label: 'Late', value: late, color: CHART.bad },
+      { label: 'Not handed in', value: pending, color: CHART.due },
     ];
   }, [analytics]);
-  const hasSubmissionData = submissionDonutData.some((d) => d.value > 0);
+  const hasSubmissionData = submissionParts.some((d) => d.value > 0);
 
   const sortedSchools = useMemo(() => {
     if (!analytics) return [];
@@ -312,44 +323,17 @@ export default function SuperAdminDashboardPage() {
     }
   }
 
-  function sortIndicator(key: SortKey) {
-    if (sortKey !== key) return '';
-    return sortDir === 'asc' ? ' ▲' : ' ▼';
-  }
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="pb-2">
-                <Skeleton className="h-4 w-28" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-4 w-32" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-64 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  if (loading) return <LoadingDashboard />;
 
   if (error) {
-    return <p className="text-sm text-destructive">{error}</p>;
+    return <ErrorState message={error} />;
   }
 
   return (
     <div className="space-y-6">
+      <h1 className="text-xl font-semibold">Dashboard</h1>
+
       {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -399,45 +383,22 @@ export default function SuperAdminDashboardPage() {
                 }) => (
                   <ResponsiveContainer width="100%" height={260}>
                     <LineChart data={analytics?.userGrowth ?? []}>
-                      <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                      <XAxis
-                        dataKey="month"
-                        stroke={CHART_COLORS.axis}
-                        tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        stroke={CHART_COLORS.axis}
-                        tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                        tickLine={false}
-                        allowDecimals={false}
-                      />
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Line
-                        type="monotone"
-                        dataKey="students"
-                        name="Students"
-                        stroke={CHART_COLORS.series1}
-                        strokeWidth={2}
-                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="teachers"
-                        name="Teachers"
-                        stroke={CHART_COLORS.series2}
-                        strokeWidth={2}
-                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="admins"
-                        name="Admins"
-                        stroke={CHART_COLORS.series3}
-                        strokeWidth={2}
-                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
-                      />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="month" {...chartAxis} />
+                      <YAxis {...chartValueAxis} allowDecimals={false} />
+                      <Tooltip {...chartTooltip} />
+                      <Legend {...chartLegend} />
+                      {GROWTH_LINES.map(({ key, name, color }) => (
+                        <Line
+                          key={key}
+                          type="monotone"
+                          dataKey={key}
+                          name={name}
+                          stroke={color}
+                          strokeWidth={2}
+                          dot={{ r: 4, fill: color, stroke: 'var(--card)', strokeWidth: 2 }}
+                        />
+                      ))}
                     </LineChart>
                   </ResponsiveContainer>
                 )}
@@ -463,37 +424,14 @@ export default function SuperAdminDashboardPage() {
                     YAxis,
                   }) => (
                     <ResponsiveContainer width="100%" height={240}>
-                      <BarChart data={analytics?.activityTrend ?? []} barGap={4}>
-                        <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                        <XAxis
-                          dataKey="date"
-                          stroke={CHART_COLORS.axis}
-                          tick={{ fill: CHART_COLORS.textSecondary, fontSize: 11 }}
-                          tickLine={false}
-                          tickFormatter={(d: string) => d.slice(5)}
-                        />
-                        <YAxis
-                          stroke={CHART_COLORS.axis}
-                          tick={{ fill: CHART_COLORS.textSecondary, fontSize: 12 }}
-                          tickLine={false}
-                          allowDecimals={false}
-                        />
-                        <Tooltip />
-                        <Legend wrapperStyle={{ fontSize: 12 }} />
-                        <Bar
-                          dataKey="activities"
-                          name="Activities"
-                          fill={CHART_COLORS.series1}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={24}
-                        />
-                        <Bar
-                          dataKey="submissions"
-                          name="Submissions"
-                          fill={CHART_COLORS.series2}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={24}
-                        />
+                      <BarChart data={analytics?.activityTrend ?? []} barGap={2}>
+                        <CartesianGrid {...chartGrid} />
+                        <XAxis dataKey="date" {...chartAxis} tickFormatter={(d: string) => formatDay(d).split(' ').slice(0, 2).join(' ')} />
+                        <YAxis {...chartValueAxis} allowDecimals={false} />
+                        <Tooltip {...chartTooltip} labelFormatter={(d: string) => formatDay(d)} />
+                        <Legend {...chartLegend} />
+                        <Bar dataKey="activities" name="Activities" fill={CHART.series[0]} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                        <Bar dataKey="submissions" name="Submissions" fill={CHART.series[1]} radius={[4, 4, 0, 0]} maxBarSize={24} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}
@@ -507,34 +445,9 @@ export default function SuperAdminDashboardPage() {
               </CardHeader>
               <CardContent>
                 {hasSubmissionData ? (
-                  <Recharts height={240}>
-                    {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
-                      <ResponsiveContainer width="100%" height={240}>
-                        <PieChart>
-                          <Pie
-                            data={submissionDonutData}
-                            dataKey="value"
-                            nameKey="name"
-                            innerRadius={55}
-                            outerRadius={85}
-                            paddingAngle={2}
-                            label={({ percent }: { percent?: number }) => `${Math.round((percent ?? 0) * 100)}%`}
-                          >
-                            {submissionDonutData.map((entry) => (
-                              <Cell key={entry.name} fill={entry.color} stroke="#fcfcfb" strokeWidth={2} />
-                            ))}
-                          </Pie>
-                          <Legend wrapperStyle={{ fontSize: 12 }} />
-                          <Tooltip />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    )}
-                  </Recharts>
+                  <BreakdownBar parts={submissionParts} unit="expected submissions" />
                 ) : (
-                  <div className="flex h-[240px] items-center justify-center text-center text-sm text-muted-foreground">
-                    No submissions yet — data will appear once students start
-                    submitting assignments
-                  </div>
+                  <p className="text-sm text-muted-foreground">Appears once students start handing in work.</p>
                 )}
               </CardContent>
             </Card>
@@ -559,11 +472,22 @@ export default function SuperAdminDashboardPage() {
                     ).map(([key, label]) => (
                       <th
                         key={key}
-                        className="cursor-pointer select-none py-2 pr-4 font-medium"
-                        onClick={() => toggleSort(key)}
+                        aria-sort={sortKey !== key ? undefined : sortDir === 'asc' ? 'ascending' : 'descending'}
+                        className="py-1 pr-4 font-medium"
                       >
-                        {label}
-                        {sortIndicator(key)}
+                        <button
+                          type="button"
+                          className="flex items-center gap-1 py-1 hover:text-foreground"
+                          onClick={() => toggleSort(key)}
+                        >
+                          {label}
+                          {sortKey === key &&
+                            (sortDir === 'asc' ? (
+                              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                            ))}
+                        </button>
                       </th>
                     ))}
                     <th className="py-2 pr-4 font-medium">Status</th>
@@ -585,7 +509,12 @@ export default function SuperAdminDashboardPage() {
                             setExpandedId((id) => (id === school.id ? null : school.id))
                           }
                         >
-                          <td className="py-2 pr-4 font-medium">{school.name}</td>
+                          <td className="py-2 pr-4">
+                            {/* The whole row opens on click; this button is for the keyboard. */}
+                            <button type="button" className="text-left font-medium" aria-expanded={expandedId === school.id}>
+                              {school.name}
+                            </button>
+                          </td>
                           <td className="py-2 pr-4">{school.studentCount}</td>
                           <td className="py-2 pr-4">{school.teacherCount}</td>
                           <td className="py-2 pr-4">{school.submissionCount}</td>
@@ -607,7 +536,7 @@ export default function SuperAdminDashboardPage() {
                                 : '—'}{' '}
                               · Last activity:{' '}
                               {school.lastActive
-                                ? new Date(school.lastActive).toLocaleString()
+                                ? formatDateTime(school.lastActive)
                                 : 'No recorded activity yet'}
                             </td>
                           </tr>
@@ -630,19 +559,20 @@ export default function SuperAdminDashboardPage() {
             {feed.length === 0 ? (
               <p className="text-sm text-muted-foreground">No recent activity.</p>
             ) : (
-              feed.map((entry) => (
-                <div key={entry.id} className="flex items-start gap-2 text-sm">
-                  <span className="text-base leading-none">
-                    {actionIcon(entry.action, entry.targetTable)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{entry.action}</p>
-                    <p className="text-xs text-muted-foreground">
-                      by {entry.user?.name ?? 'Unknown user'} · {formatTimeAgo(entry.createdAt)}
-                    </p>
+              feed.map((entry) => {
+                const Icon = actionIcon(entry.action, entry.targetTable);
+                return (
+                  <div key={entry.id} className="flex items-start gap-2 text-sm">
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{codeToWords(entry.action)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        by {entry.user?.name ?? 'Unknown user'} · {formatTimeAgo(entry.createdAt)}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>

@@ -2,13 +2,19 @@
 
 import useSWR from 'swr';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { fetcher } from '@/lib/api';
 import { Recharts } from '@/components/recharts';
-import { useAuthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { StatCard } from '@/components/shared/StatCard';
+import { formatDay, formatMonth, formatRelativeDay } from '@/lib/dates';
+import { TodayPanel, TodayRow } from '@/components/shared/TodayPanel';
+import { BreakdownBar } from '@/components/shared/BreakdownBar';
+import { LoadingDashboard } from '@/components/shared/Loading';
+import { AlertCircle, LucideIcon, TrendingDown, UserX } from 'lucide-react';
+import { CHART, chartAxis, chartGrid, chartTooltip, chartValueAxis } from '@/lib/chartTheme';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
@@ -41,6 +47,13 @@ interface RecentReport {
   status: string;
 }
 
+interface ReportToReview {
+  id: string;
+  teacherName: string;
+  monthYear: string;
+  submittedAt: string;
+}
+
 interface Alert {
   type: string;
   message: string;
@@ -48,7 +61,7 @@ interface Alert {
 
 interface AttendanceTrendPoint {
   weekLabel: string;
-  attendanceRate: number;
+  attendanceRate: number | null;
 }
 
 interface AtRiskByClass {
@@ -61,36 +74,26 @@ interface Dashboard {
   wingLabel: string;
   stats: Stats;
   teacherActivity: TeacherActivity[];
+  reportsToReview: ReportToReview[];
   recentReports: RecentReport[];
   alerts: Alert[];
   attendanceTrend: AttendanceTrendPoint[];
   atRiskByClass: AtRiskByClass[];
 }
 
-const ACTIVITY_COLORS: Record<string, string> = {
-  active: '#22c55e',
-  low: '#eab308',
-  inactive: '#ef4444',
-};
+const REPORT_STATUSES = [
+  { status: 'approved', label: 'Approved', color: CHART.good },
+  { status: 'forwarded', label: 'Forwarded', color: CHART.info },
+  { status: 'reviewed', label: 'Reviewed', color: CHART.other },
+  { status: 'submitted', label: 'Submitted', color: CHART.due },
+  { status: 'draft', label: 'Draft', color: CHART.neutral },
+  { status: 'rejected', label: 'Sent back', color: CHART.bad },
+];
 
-const REPORT_STATUS_COLORS: Record<string, string> = {
-  approved: '#22c55e',
-  forwarded: '#3b82f6',
-  reviewed: '#8b5cf6',
-  submitted: '#eab308',
-  draft: '#94a3b8',
-  rejected: '#ef4444',
+const ALERT_ICON: Record<string, LucideIcon> = {
+  inactive_teacher: UserX,
+  low_attendance: TrendingDown,
 };
-
-const ALERT_ICON: Record<string, string> = {
-  inactive_teacher: '🔴',
-  low_attendance: '🟡',
-  pending_report: '📋',
-};
-
-function monthYearLabel(): string {
-  return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
-}
 
 function shortName(name: string): string {
   const parts = name.split(' ');
@@ -99,38 +102,29 @@ function shortName(name: string): string {
 
 export default function CoordinatorDashboardPage() {
   const router = useRouter();
-  const userName = useAuthStore((s) => s.user?.name);
   // Fix 3 — SWR instead of useEffect+useState.
   const { data, error, isLoading, mutate } = useSWR<Dashboard>('/api/coordinator/dashboard', fetcher);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading dashboard...</p>;
+  if (isLoading) return <LoadingDashboard figures={6} />;
   if (error) return <ErrorState message="Failed to load dashboard." onRetry={() => mutate()} />;
   if (!data) return null;
 
   const teacherChartData = data.teacherActivity.map((t) => ({
     name: shortName(t.teacherName),
     activities: t.activitiesThisMonth,
-    status: t.activityStatus,
   }));
 
-  const reportStatusCounts = new Map<string, number>();
-  for (const r of data.recentReports) {
-    reportStatusCounts.set(r.status, (reportStatusCounts.get(r.status) ?? 0) + 1);
-  }
-  const donutData = Array.from(reportStatusCounts.entries()).map(([name, value]) => ({ name, value }));
-  const totalReports = data.recentReports.length;
+  const reportParts = REPORT_STATUSES.map(({ status, label, color }) => ({
+    label,
+    color,
+    value: data.recentReports.filter((r) => r.status === status).length,
+  })).filter((p) => p.value > 0);
+  // Reports to review have their own place at the top of the page.
+  const alerts = data.alerts.filter((a) => a.type !== 'pending_report');
 
   return (
     <div className="space-y-6">
-      {/* Row 1 — Welcome banner */}
-      <div className="rounded-lg bg-sidebar p-5 text-sidebar-foreground">
-        <h1 className="text-lg font-semibold">
-          Welcome, {userName ?? 'Coordinator'} — {data.wingLabel.split(' (')[0]} Coordinator
-        </h1>
-        <p className="mt-1 text-sm text-sidebar-foreground/80">
-          {data.wingLabel} | {monthYearLabel()}
-        </p>
-      </div>
+      <Today data={data} />
 
       {/* Row 2 — Stats cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
@@ -148,7 +142,7 @@ export default function CoordinatorDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">Teacher Activity — This Month</CardTitle>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className={cn(teacherChartData.length > 0 && 'h-72')}>
             {teacherChartData.length === 0 ? (
               <p className="text-sm text-muted-foreground">No teachers in this wing yet.</p>
             ) : (
@@ -158,22 +152,17 @@ export default function CoordinatorDashboardPage() {
                   Bar,
                   BarChart,
                   CartesianGrid,
-                  Cell,
                   Tooltip,
                   XAxis,
                   YAxis,
                 }) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={teacherChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="activities" name="Activities" radius={[4, 4, 0, 0]}>
-                        {teacherChartData.map((entry, i) => (
-                          <Cell key={i} fill={ACTIVITY_COLORS[entry.status]} />
-                        ))}
-                      </Bar>
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="name" {...chartAxis} />
+                      <YAxis {...chartValueAxis} allowDecimals={false} />
+                      <Tooltip {...chartTooltip} />
+                      <Bar dataKey="activities" name="Activities" fill={CHART.main} radius={[4, 4, 0, 0]} maxBarSize={48} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -184,33 +173,13 @@ export default function CoordinatorDashboardPage() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-base">Monthly Reports Status</CardTitle>
+            <CardTitle className="text-base">Latest Monthly Reports</CardTitle>
           </CardHeader>
-          <CardContent className="h-72">
-            {donutData.length === 0 ? (
+          <CardContent>
+            {reportParts.length === 0 ? (
               <p className="text-sm text-muted-foreground">No reports yet.</p>
             ) : (
-              <div className="relative h-full w-full">
-                <Recharts>
-                  {({ ResponsiveContainer, Cell, Legend, Pie, PieChart, Tooltip }) => (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={donutData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2}>
-                          {donutData.map((entry) => (
-                            <Cell key={entry.name} aria-label={`${entry.name}: ${entry.value}`} fill={REPORT_STATUS_COLORS[entry.name] ?? '#94a3b8'} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  )}
-                </Recharts>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
-                  <span className="text-2xl font-bold">{totalReports}</span>
-                  <span className="text-xs text-muted-foreground">Reports</span>
-                </div>
-              </div>
+              <BreakdownBar parts={reportParts} unit="reports" />
             )}
           </CardContent>
         </Card>
@@ -222,8 +191,8 @@ export default function CoordinatorDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">Wing Attendance Trend</CardTitle>
           </CardHeader>
-          <CardContent className="h-72">
-            {data.attendanceTrend.length === 0 ? (
+          <CardContent className={cn(data.attendanceTrend.some((w) => w.attendanceRate !== null) && 'h-72')}>
+            {data.attendanceTrend.every((w) => w.attendanceRate === null) ? (
               <p className="text-sm text-muted-foreground">No attendance data yet.</p>
             ) : (
               <Recharts>
@@ -239,12 +208,25 @@ export default function CoordinatorDashboardPage() {
                 }) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.attendanceTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="weekLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} />
-                      <Tooltip formatter={(v: number) => `${v}%`} />
-                      <ReferenceLine y={75} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Target 75%', fontSize: 10, fill: '#ef4444' }} />
-                      <Line type="monotone" dataKey="attendanceRate" name="Attendance %" stroke="#6366f1" strokeWidth={2} />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="weekLabel" {...chartAxis} />
+                      <YAxis {...chartValueAxis} domain={[0, 100]} unit="%" />
+                      <Tooltip {...chartTooltip} formatter={(v: number) => `${v}%`} />
+                      <ReferenceLine
+                        y={75}
+                        stroke={CHART.bad}
+                        strokeDasharray="4 4"
+                        label={{ value: 'Target 75%', position: 'insideBottomLeft', fontSize: 12, fill: 'var(--muted-foreground)' }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="attendanceRate"
+                        name="Attendance"
+                        stroke={CHART.main}
+                        strokeWidth={2}
+                        dot={{ r: 4, fill: CHART.main, stroke: 'var(--card)', strokeWidth: 2 }}
+                        connectNulls
+                      />
                     </LineChart>
                   </ResponsiveContainer>
                 )}
@@ -257,7 +239,7 @@ export default function CoordinatorDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">At-Risk Students by Class</CardTitle>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className={cn(data.atRiskByClass.length > 0 && 'h-72')}>
             {data.atRiskByClass.length === 0 ? (
               <p className="text-sm text-muted-foreground">No classes yet.</p>
             ) : (
@@ -265,11 +247,11 @@ export default function CoordinatorDashboardPage() {
                 {({ ResponsiveContainer, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis }) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.atRiskByClass}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                      <XAxis dataKey="classLabel" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="count" name="At-Risk Students" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="classLabel" {...chartAxis} />
+                      <YAxis {...chartValueAxis} allowDecimals={false} />
+                      <Tooltip {...chartTooltip} />
+                      <Bar dataKey="count" name="At-risk students" fill={CHART.bad} radius={[4, 4, 0, 0]} maxBarSize={48} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -311,7 +293,7 @@ export default function CoordinatorDashboardPage() {
                         <td className="py-1.5 pr-2 text-muted-foreground">{t.classesCount}</td>
                         <td className="py-1.5 pr-2">{t.activitiesThisMonth}</td>
                         <td className="py-1.5 pr-2 text-muted-foreground">
-                          {t.lastActiveDate ? new Date(t.lastActiveDate).toLocaleDateString() : '—'}
+                          {t.lastActiveDate ? formatDay(t.lastActiveDate) : '—'}
                         </td>
                         <td className="py-1.5 pr-2">
                           <StatusPill status={t.activityStatus} />
@@ -330,20 +312,52 @@ export default function CoordinatorDashboardPage() {
             <CardTitle className="text-base">Recent Alerts</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {data.alerts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No alerts right now 🎉</p>
+            {alerts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing needs your attention.</p>
             ) : (
-              data.alerts.map((a, i) => (
-                <div key={i} className="flex items-start gap-2 rounded-md border p-2 text-sm">
-                  <span>{ALERT_ICON[a.type] ?? '•'}</span>
-                  <span>{a.message}</span>
-                </div>
-              ))
+              alerts.map((a, i) => {
+                const Icon = ALERT_ICON[a.type] ?? AlertCircle;
+                return (
+                  <div key={i} className="flex items-start gap-2 rounded-md border p-2 text-sm">
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-warning-ink" aria-hidden="true" />
+                    <span>{a.message}</span>
+                  </div>
+                );
+              })
             )}
           </CardContent>
         </Card>
       </div>
     </div>
+  );
+}
+
+/** Reports that wait for a decision, and who still has to send one. */
+function Today({ data }: { data: Dashboard }) {
+  const reports = data.reportsToReview;
+  const missing = data.teacherActivity.filter((t) => t.reportStatus === 'none' || t.reportStatus === 'draft').length;
+  const title =
+    reports.length === 0
+      ? 'No reports to review'
+      : reports.length === 1
+        ? '1 monthly report waits for your review'
+        : `${reports.length} monthly reports wait for your review`;
+
+  return (
+    <TodayPanel title={title} summary={data.wingLabel}>
+      <ul>
+        {reports.slice(0, 5).map((r) => (
+          <TodayRow key={r.id} href="/coordinator/reports" label={r.teacherName} detail={formatMonth(r.monthYear)}>
+            <span className="text-muted-foreground">Sent {formatRelativeDay(r.submittedAt)}</span>
+          </TodayRow>
+        ))}
+        <TodayRow href="/coordinator/teachers" label="Teachers without a report this month">
+          <Badge variant="outline">
+            {missing} of {data.teacherActivity.length}
+          </Badge>
+        </TodayRow>
+      </ul>
+    </TodayPanel>
   );
 }
 

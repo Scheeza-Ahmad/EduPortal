@@ -18,6 +18,7 @@ import { LogoutButton } from '@/components/logout-button';
 import { NotificationBell } from '@/components/notification-bell';
 import { PortalToggles } from '@/components/portal-toggles';
 import { Button } from '@/components/ui/button';
+import { LoadingDashboard } from '@/components/shared/Loading';
 import { WrongPortalAccess } from '@/components/wrong-portal';
 
 export interface NavItem {
@@ -148,8 +149,14 @@ export function AppShell({
 
   if (checkingSession || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground" role="status">
-        Loading...
+      <div className="flex min-h-screen">
+        <div className="hidden w-60 shrink-0 border-l-4 border-spine bg-sidebar lg:block" />
+        <div className="min-w-0 flex-1">
+          <div className="h-14 border-b bg-card" />
+          <div className="p-4 sm:p-6">
+            <LoadingDashboard />
+          </div>
+        </div>
       </div>
     );
   }
@@ -179,7 +186,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-sidebar text-sidebar-foreground lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-l-4 border-spine bg-sidebar text-sidebar-foreground lg:flex">
         <div className="px-6 pb-6 pt-5">
           <Brand suffix={suffix} />
         </div>
@@ -203,7 +210,7 @@ export function AppShell({
                 <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/60 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 lg:hidden" />
                 <DialogPrimitive.Content
                   aria-describedby={undefined}
-                  className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-sidebar text-sidebar-foreground shadow-xl focus:outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left lg:hidden"
+                  className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-l-4 border-spine bg-sidebar text-sidebar-foreground shadow-xl focus:outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left lg:hidden"
                 >
                   <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
                   <div className="flex items-start justify-between gap-3 px-6 pb-6 pt-5">

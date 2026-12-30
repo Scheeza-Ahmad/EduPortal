@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
+import { formatMonth } from '@/lib/dates';
 import { api } from '@/lib/api';
 import type { ReportClassGroup } from '@/lib/financeReportPdf';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Loading } from '@/components/shared/Loading';
+import { ErrorState } from '@/components/shared/ErrorState';
 
 interface FinanceReport {
   id: string;
@@ -147,7 +150,7 @@ export default function FinanceReportsPage() {
       const blob = await pdf(
         <FinanceReportPdfDocument
           schoolName={schoolName || 'EduPortal School'}
-          monthYear={report.monthYear}
+          monthYear={formatMonth(report.monthYear)}
           totalDue={report.totalDue}
           totalPaid={report.totalPaid}
           totalPending={report.totalPending}
@@ -182,14 +185,14 @@ export default function FinanceReportsPage() {
             setDialogOpen(true);
           }}
         >
-          + Generate Report
+          Generate Report
         </Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <Loading />
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState message={error} />
       ) : reports.length === 0 ? (
         <p className="text-sm text-muted-foreground">No finance reports yet.</p>
       ) : (
@@ -209,7 +212,7 @@ export default function FinanceReportsPage() {
             <TableBody>
               {reports.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="font-medium">{r.monthYear}</TableCell>
+                  <TableCell className="font-medium">{formatMonth(r.monthYear)}</TableCell>
                   <TableCell>PKR {r.totalDue.toLocaleString()}</TableCell>
                   <TableCell>PKR {r.totalPaid.toLocaleString()}</TableCell>
                   <TableCell>PKR {r.totalPending.toLocaleString()}</TableCell>
@@ -268,7 +271,7 @@ export default function FinanceReportsPage() {
             </div>
             {submittedReport ? (
               <p className="text-sm text-destructive">
-                The report for {monthYear} is already {submittedReport.status}. Replacing it recalculates the figures
+                The report for {formatMonth(monthYear)} is already {submittedReport.status}. Replacing it recalculates the figures
                 and makes it a draft again, so you will need to submit it once more.
               </p>
             ) : (
@@ -294,7 +297,7 @@ export default function FinanceReportsPage() {
       <Dialog open={Boolean(detailReport)} onOpenChange={(open) => !open && setDetailReport(null)}>
         <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Report Details — {detailReport?.monthYear}</DialogTitle>
+            <DialogTitle>Report Details — {formatMonth(detailReport?.monthYear ?? '')}</DialogTitle>
           </DialogHeader>
           {detailReport && (
             <div className="space-y-6">
