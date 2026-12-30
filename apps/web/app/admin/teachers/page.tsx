@@ -428,7 +428,7 @@ export default function TeachersPage() {
                       {teacher.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                     {teacher.teacherProfile?.isCoordinator && (
-                      <Badge variant="outline" className="bg-indigo-100 text-indigo-800">
+                      <Badge variant="outline" className="bg-info-soft text-info-ink">
                         Coordinator ({teacher.teacherProfile.coordinatorWing})
                       </Badge>
                     )}
@@ -474,7 +474,7 @@ export default function TeachersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Teachers</h1>
         <Button onClick={openAddDialog}>Add Teacher</Button>
       </div>
@@ -596,7 +596,7 @@ export default function TeachersPage() {
             )}
 
             <div className="space-y-2">
-              <Label>Wing</Label>
+              <Label htmlFor="wing">Wing</Label>
               {editingTeacher ? (
                 <p className="text-sm text-muted-foreground">
                   {form.wing ? WING_LABELS[form.wing] : '—'} (wing can&apos;t be changed after
@@ -608,7 +608,7 @@ export default function TeachersPage() {
                   onValueChange={(v) => setForm((f) => ({ ...f, wing: v as Wing }))}
                   required
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="wing">
                     <SelectValue placeholder="Select a wing" />
                   </SelectTrigger>
                   <SelectContent>
@@ -623,14 +623,14 @@ export default function TeachersPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Assigned Subjects</Label>
+              <p className="text-sm font-medium">Assigned Subjects</p>
               {editingTeacher && (
                 <p className="text-xs text-muted-foreground">
                   Unchecking a subject here won&apos;t remove it — a subject always needs a
                   teacher, so reassign it to someone else instead.
                 </p>
               )}
-              <div className="max-h-40 space-y-2 overflow-y-auto rounded-md border p-3">
+              <div role="group" aria-label="Assigned Subjects" className="max-h-40 space-y-2 overflow-y-auto rounded-md border p-3">
                 {subjects.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     No subjects yet — create one on the Subjects page first.
@@ -682,9 +682,9 @@ export default function TeachersPage() {
               {coordinatorTarget?.name} will be given coordinator access for the selected wing.
             </p>
             <div className="space-y-2">
-              <Label>Wing</Label>
+              <Label htmlFor="wing-2">Wing</Label>
               <Select value={coordinatorWing} onValueChange={(v) => setCoordinatorWing(v as 'junior' | 'senior')}>
-                <SelectTrigger>
+                <SelectTrigger id="wing-2">
                   <SelectValue placeholder="Select a wing" />
                 </SelectTrigger>
                 <SelectContent>

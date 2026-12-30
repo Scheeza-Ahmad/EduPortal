@@ -125,13 +125,13 @@ export default function FeeStructurePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Fee Structure</h1>
         <Button onClick={openAddDialog}>+ New Fee Structure</Button>
       </div>
 
       {successMsg && (
-        <div className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800">
+        <div className="rounded-md border border-success/40 bg-success-soft px-4 py-2 text-sm text-success-ink">
           {successMsg}
         </div>
       )}
@@ -184,12 +184,12 @@ export default function FeeStructurePage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label htmlFor="class">Class</Label>
                 <Select
                   value={form.classNumber}
                   onValueChange={(v) => setForm((f) => ({ ...f, classNumber: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="class">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -202,8 +202,9 @@ export default function FeeStructurePage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Month/Year</Label>
+                <Label htmlFor="month-year">Month/Year</Label>
                 <Input
+                  id="month-year"
                   type="month"
                   required
                   placeholder="2026-09"
@@ -213,8 +214,9 @@ export default function FeeStructurePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Base Fee (PKR)</Label>
+              <Label htmlFor="base-fee">Base Fee (PKR)</Label>
               <Input
+                id="base-fee"
                 type="number"
                 min={0}
                 required
@@ -223,8 +225,9 @@ export default function FeeStructurePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Due Date</Label>
+              <Label htmlFor="due-date">Due Date</Label>
               <Input
+                id="due-date"
                 type="date"
                 required
                 value={form.dueDate}

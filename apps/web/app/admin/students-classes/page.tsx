@@ -158,7 +158,7 @@ function CapacityBadge({ filled, max }: { filled: number; max: number }) {
   const pct = max > 0 ? Math.min(100, Math.round((filled / max) * 100)) : 0;
   const isFull = filled >= max;
   const isAlmostFull = !isFull && filled >= max * 0.9;
-  const barColor = isFull ? 'bg-red-500' : isAlmostFull ? 'bg-yellow-500' : 'bg-green-500';
+  const barColor = isFull ? 'bg-destructive' : isAlmostFull ? 'bg-warning' : 'bg-success';
 
   return (
     <div className="space-y-1">
@@ -167,11 +167,11 @@ function CapacityBadge({ filled, max }: { filled: number; max: number }) {
           👥 {filled} / {max} students
         </span>
         {isFull ? (
-          <Badge variant="destructive" className="text-[10px]">
+          <Badge variant="destructive" className="text-xs">
             FULL
           </Badge>
         ) : isAlmostFull ? (
-          <Badge variant="outline" className="border-yellow-500 text-[10px] text-yellow-700">
+          <Badge variant="outline" className="border-warning/40 text-xs text-warning-ink">
             Almost Full
           </Badge>
         ) : null}
@@ -686,7 +686,7 @@ export default function StudentsClassesPage() {
                                       <TableCell className="py-1.5 text-xs">
                                         <Badge
                                           variant={student.isActive ? 'default' : 'secondary'}
-                                          className="text-[10px]"
+                                          className="text-xs"
                                         >
                                           {student.isActive ? 'Active' : 'Inactive'}
                                         </Badge>
@@ -733,7 +733,7 @@ export default function StudentsClassesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Students & Classes</h1>
         <Button variant="outline" onClick={() => openBulkDialog()}>
           Bulk Import Students
@@ -741,7 +741,7 @@ export default function StudentsClassesPage() {
       </div>
 
       {successMsg && (
-        <div className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800">
+        <div className="rounded-md border border-success/40 bg-success-soft px-4 py-2 text-sm text-success-ink">
           {successMsg}
         </div>
       )}
@@ -782,9 +782,9 @@ export default function StudentsClassesPage() {
             <form onSubmit={handleSectionSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Class Number</Label>
+                  <Label htmlFor="class-number">Class Number</Label>
                   <Select value={sectionForm.number} disabled>
-                    <SelectTrigger>
+                    <SelectTrigger id="class-number">
                       <SelectValue placeholder="Number" />
                     </SelectTrigger>
                     <SelectContent>
@@ -794,9 +794,9 @@ export default function StudentsClassesPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Section</Label>
+                  <Label htmlFor="section">Section</Label>
                   <Select value={sectionForm.section} disabled>
-                    <SelectTrigger>
+                    <SelectTrigger id="section">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -807,14 +807,14 @@ export default function StudentsClassesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Class Teacher (optional)</Label>
+                <Label htmlFor="class-teacher">Class Teacher (optional)</Label>
                 <Select
                   value={sectionForm.classTeacherId || 'none'}
                   onValueChange={(v) =>
                     setSectionForm((f) => ({ ...f, classTeacherId: v === 'none' ? '' : v }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="class-teacher">
                     <SelectValue placeholder="Select a teacher" />
                   </SelectTrigger>
                   <SelectContent>
@@ -877,7 +877,7 @@ export default function StudentsClassesPage() {
             <form onSubmit={handleSectionSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Class Number</Label>
+                  <Label htmlFor="class-number-2">Class Number</Label>
                   <Select
                     value={sectionForm.number}
                     onValueChange={(v) => {
@@ -885,7 +885,7 @@ export default function StudentsClassesPage() {
                       loadSectionTemplatePreview(Number(v));
                     }}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="class-number-2">
                       <SelectValue placeholder="Number" />
                     </SelectTrigger>
                     <SelectContent>
@@ -899,12 +899,12 @@ export default function StudentsClassesPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Section</Label>
+                  <Label htmlFor="section-2">Section</Label>
                   <Select
                     value={sectionForm.section}
                     onValueChange={(v) => setSectionForm((f) => ({ ...f, section: v as 'A' | 'B' | 'C' }))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="section-2">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -919,14 +919,14 @@ export default function StudentsClassesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Class Teacher (optional)</Label>
+                <Label htmlFor="class-teacher-2">Class Teacher (optional)</Label>
                 <Select
                   value={sectionForm.classTeacherId || 'none'}
                   onValueChange={(v) =>
                     setSectionForm((f) => ({ ...f, classTeacherId: v === 'none' ? '' : v }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="class-teacher-2">
                     <SelectValue placeholder="Select a teacher" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1049,12 +1049,12 @@ export default function StudentsClassesPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label htmlFor="class">Class</Label>
                 <Select
                   value={studentForm.classId}
                   onValueChange={(v) => setStudentForm((f) => ({ ...f, classId: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="class">
                     <SelectValue placeholder="Select a class" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1130,9 +1130,9 @@ export default function StudentsClassesPage() {
 
           <form onSubmit={handleBulkImport} className="space-y-4">
             <div className="space-y-2">
-              <Label>Section</Label>
+              <Label htmlFor="section-3">Section</Label>
               <Select value={bulkClassId} onValueChange={(v) => { setBulkClassId(v); setBulkPreview(null); }}>
-                <SelectTrigger>
+                <SelectTrigger id="section-3">
                   <SelectValue placeholder="Select a section" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1201,7 +1201,7 @@ export default function StudentsClassesPage() {
 
             {bulkResult && (
               <div className="rounded-md border p-3 text-sm">
-                <p className="font-medium text-green-600">
+                <p className="font-medium text-success-ink">
                   {bulkResult.created.length} student(s) created successfully.
                 </p>
                 {bulkResult.created.length > 0 && (

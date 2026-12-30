@@ -87,8 +87,8 @@ export default function CoordinatorWingReportPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Wing Monthly Report</h1>
         <div className="space-y-2">
-          <Label>Month/Year</Label>
-          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Label htmlFor="month-year">Month/Year</Label>
+          <Input id="month-year" type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export default function CoordinatorWingReportPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Any observations, recommendations, or context for the admin..."
               />
-              {success && <p className="text-sm text-green-700">Wing report submitted to admin.</p>}
+              {success && <p className="text-sm text-success-ink">Wing report submitted to admin.</p>}
               <Button onClick={handleSubmit} disabled={submitting}>
                 {submitting ? 'Submitting...' : 'Generate & Submit to Admin'}
               </Button>

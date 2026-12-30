@@ -244,11 +244,11 @@ export default function ActivitySubmissionsPage() {
                       </TableCell>
                       <TableCell>
                         {submission.grade ? (
-                          <span className="font-medium text-green-600">
+                          <span className="font-medium text-success-ink">
                             {submission.grade.marks} / {activity?.totalMarks ?? '?'}
                           </span>
                         ) : (
-                          <Badge variant="outline" className="border-orange-300 text-orange-700 dark:border-orange-800 dark:text-orange-400">
+                          <Badge variant="outline" className="border-warning/40 text-warning-ink">
                             Ungraded
                           </Badge>
                         )}

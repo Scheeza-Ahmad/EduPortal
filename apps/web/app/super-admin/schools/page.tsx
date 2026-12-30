@@ -353,7 +353,7 @@ export default function SchoolsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Schools</h1>
         <Button onClick={openAddDialog}>Add School</Button>
       </div>
@@ -615,9 +615,9 @@ export default function SchoolsPage() {
             <TabsContent value="existing" className="pt-2">
               <form onSubmit={handleAssignExistingSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>School Admin User</Label>
+                  <Label htmlFor="school-admin-user">School Admin User</Label>
                   <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                    <SelectTrigger>
+                    <SelectTrigger id="school-admin-user">
                       <SelectValue
                         placeholder={
                           existingUsersLoading ? 'Loading...' : 'Select an existing user'

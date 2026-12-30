@@ -104,11 +104,11 @@ export default function AuditLogPage() {
       <h1 className="text-xl font-semibold">Audit Log</h1>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+        <CardContent className="flex flex-wrap items-end gap-4 pt-5">
           <div className="space-y-2">
-            <Label>Action</Label>
+            <Label htmlFor="action">Action</Label>
             <Select value={action} onValueChange={setAction}>
-              <SelectTrigger className="w-[220px]">
+              <SelectTrigger id="action" className="w-[220px]">
                 <SelectValue placeholder="All actions" />
               </SelectTrigger>
               <SelectContent>

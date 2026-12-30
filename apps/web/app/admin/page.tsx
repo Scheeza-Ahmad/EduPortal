@@ -121,14 +121,14 @@ export default function AdminDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         {hasFeature('featureAiInsights') && (
           <Card>
-            <CardContent className="flex items-center justify-between pt-6">
+            <CardContent className="flex items-center justify-between pt-5">
               <span className="text-sm text-muted-foreground">At-Risk Students</span>
               <Badge variant={data.atRiskCount > 0 ? 'destructive' : 'outline'}>{data.atRiskCount}</Badge>
             </CardContent>
           </Card>
         )}
         <Card>
-          <CardContent className="flex items-center justify-between pt-6">
+          <CardContent className="flex items-center justify-between pt-5">
             <span className="text-sm text-muted-foreground">Pending Leave Requests</span>
             <Badge variant={data.pendingLeaves > 0 ? 'destructive' : 'outline'}>{data.pendingLeaves}</Badge>
           </CardContent>
@@ -274,11 +274,11 @@ function SubjectTeacherDemandSection() {
                   <span>{d.sectionsNeeding} section(s)</span>
                   <span>{d.poolTeacherCount} teacher(s) available</span>
                   {d.shortage > 0 ? (
-                    <Badge variant="destructive" className="text-[10px]">
+                    <Badge variant="destructive" className="text-xs">
                       Short {d.shortage}
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-xs">
                       OK
                     </Badge>
                   )}

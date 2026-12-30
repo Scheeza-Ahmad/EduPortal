@@ -40,9 +40,9 @@ interface StudentsOverview {
 }
 
 const RISK_STYLE: Record<string, string> = {
-  'Low Attendance': 'bg-yellow-100 text-yellow-800',
-  'Low Grades': 'bg-orange-100 text-orange-800',
-  Both: 'bg-red-100 text-red-800',
+  'Low Attendance': 'bg-warning-soft text-warning-ink',
+  'Low Grades': 'bg-plum-soft text-plum-ink',
+  Both: 'bg-destructive-soft text-destructive-ink',
 };
 
 export default function CoordinatorStudentsPage() {
@@ -68,34 +68,34 @@ export default function CoordinatorStudentsPage() {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Total Students</div>
             <div className="mt-1 text-2xl font-bold">{data.totalStudents}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Avg Attendance</div>
             <div className="mt-1 text-2xl font-bold">{data.averageAttendance}%</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Avg Grade</div>
             <div className="mt-1 text-2xl font-bold">{data.averageGrade}%</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">At-Risk Count</div>
-            <div className="mt-1 text-2xl font-bold text-red-600">{data.atRiskStudents.length}</div>
+            <div className="mt-1 text-2xl font-bold text-destructive-ink">{data.atRiskStudents.length}</div>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader className="bg-red-50">
-          <CardTitle className="text-base text-red-700">At-Risk Students</CardTitle>
+        <CardHeader className="bg-destructive-soft">
+          <CardTitle className="text-base text-destructive-ink">At-Risk Students</CardTitle>
         </CardHeader>
         <CardContent className="pt-4">
           {data.atRiskStudents.length === 0 ? (

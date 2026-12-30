@@ -1,86 +1,181 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * The school register: cool paper, ink-blue writing, marigold for what is
+ * due, red pen for what is wrong. Pages use these names, never raw colours,
+ * so dark mode and a school's own branding reach everything.
+ *
+ *   primary       buttons and other filled surfaces (the school's colour)
+ *   primary-ink   the same colour as readable text: links, active tab
+ *   *-soft / *-ink  a tint and the text that goes on it, for statuses
+ */
 @layer base {
   :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.141 0.005 285.823);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.141 0.005 285.823);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.141 0.005 285.823);
-    --primary: oklch(0.21 0.006 285.885);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.967 0.001 286.375);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
-    --muted: oklch(0.967 0.001 286.375);
-    --muted-foreground: oklch(0.552 0.016 285.938);
-    --accent: oklch(0.967 0.001 286.375);
-    --accent-foreground: oklch(0.21 0.006 285.885);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.92 0.004 286.32);
-    --input: oklch(0.92 0.004 286.32);
-    --ring: oklch(0.705 0.015 286.067);
-    --chart-1: oklch(0.871 0.006 286.286);
-    --chart-2: oklch(0.552 0.016 285.938);
-    --chart-3: oklch(0.442 0.017 285.786);
-    --chart-4: oklch(0.37 0.013 285.805);
-    --chart-5: oklch(0.274 0.006 286.033);
+    --background: #f6f7f9; /* paper */
+    --foreground: #1e2a44; /* ink */
+    --card: #ffffff;
+    --card-foreground: #1e2a44;
+    --popover: #ffffff;
+    --popover-foreground: #1e2a44;
+    --primary: #2f5d9e; /* ink blue */
+    --primary-foreground: #ffffff;
+    --primary-ink: #2f5d9e;
+    --secondary: #e6ebf3;
+    --secondary-foreground: #1e2a44;
+    --muted: #edf0f5;
+    --muted-foreground: #556072; /* slate */
+    --accent: #e6ebf3;
+    --accent-foreground: #1e2a44;
+    --destructive: #c23b2a; /* red pen */
+    --destructive-foreground: #ffffff;
+    --destructive-soft: #fbe8e4;
+    --destructive-ink: #a32e1f;
+    --warning: #e0a526; /* marigold */
+    --warning-foreground: #1e2a44;
+    --warning-soft: #fbf0d3;
+    --warning-ink: #765000;
+    --success: #2a7a4b;
+    --success-foreground: #ffffff;
+    --success-soft: #e2f2e8;
+    --success-ink: #1d6a3e;
+    --info: #2f5d9e;
+    --info-foreground: #ffffff;
+    --info-soft: #e3ecf8;
+    --info-ink: #28528d;
+    --plum: #76498a;
+    --plum-foreground: #ffffff;
+    --plum-soft: #f1e8f5;
+    --plum-ink: #683c7c;
+    --border: #d8dee8; /* ruled line */
+    --input: #97a1b3;
+    --ring: #2f5d9e;
+    --chart-1: #2f5d9e;
+    --chart-2: #e0a526;
+    --chart-3: #2a7a4b;
+    --chart-4: #c23b2a;
+    --chart-5: #76498a;
     --radius: 0.5rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.141 0.005 285.823);
-    --sidebar-primary: oklch(0.21 0.006 285.885);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.967 0.001 286.375);
-    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-    --sidebar-border: oklch(0.92 0.004 286.32);
-    --sidebar-ring: oklch(0.705 0.015 286.067)
+    --sidebar: #1e2a44; /* the register's cover */
+    --sidebar-foreground: #f2f5fa;
   }
   .dark {
-    --background: oklch(0.141 0.005 285.823);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.21 0.006 285.885);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.21 0.006 285.885);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.92 0.004 286.32);
-    --primary-foreground: oklch(0.21 0.006 285.885);
-    --secondary: oklch(0.274 0.006 286.033);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.274 0.006 286.033);
-    --muted-foreground: oklch(0.705 0.015 286.067);
-    --accent: oklch(0.274 0.006 286.033);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.552 0.016 285.938);
-    --chart-1: oklch(0.871 0.006 286.286);
-    --chart-2: oklch(0.552 0.016 285.938);
-    --chart-3: oklch(0.442 0.017 285.786);
-    --chart-4: oklch(0.37 0.013 285.805);
-    --chart-5: oklch(0.274 0.006 286.033);
-    --sidebar: oklch(0.21 0.006 285.885);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.274 0.006 286.033);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.552 0.016 285.938)
+    --background: #121826;
+    --foreground: #e6eaf2;
+    --card: #1a2233;
+    --card-foreground: #e6eaf2;
+    --popover: #1f293c;
+    --popover-foreground: #e6eaf2;
+    --primary: #7fa8de;
+    --primary-foreground: #0f1a2c;
+    --primary-ink: #9bbdea;
+    --secondary: #2a3650;
+    --secondary-foreground: #e6eaf2;
+    --muted: #232e44;
+    --muted-foreground: #a9b4c8;
+    --accent: #2a3650;
+    --accent-foreground: #e6eaf2;
+    --destructive: #ef8070;
+    --destructive-foreground: #230a06;
+    --destructive-soft: #43221f;
+    --destructive-ink: #f6aca1;
+    --warning: #e8b341;
+    --warning-foreground: #1b1503;
+    --warning-soft: #3b3015;
+    --warning-ink: #f1cb74;
+    --success: #6cc38f;
+    --success-foreground: #07190f;
+    --success-soft: #18382a;
+    --success-ink: #98d9b2;
+    --info: #7fa8de;
+    --info-foreground: #0f1a2c;
+    --info-soft: #1f3253;
+    --info-ink: #abc9f0;
+    --plum: #bf95d2;
+    --plum-foreground: #1d0f24;
+    --plum-soft: #372742;
+    --plum-ink: #d8b9e5;
+    --border: #2d3950;
+    --input: #5f6d87;
+    --ring: #9bbdea;
+    --chart-1: #7fa8de;
+    --chart-2: #e8b341;
+    --chart-3: #6cc38f;
+    --chart-4: #ef8070;
+    --chart-5: #bf95d2;
+    --sidebar: #0b101b;
+    --sidebar-foreground: #e6eaf2;
   }
 }
+
+/* These rules stay outside @layer: Tailwind drops layer rules whose class it
+   doesn't find in the pages, and these classes are only added at run time. */
+
+/* A school's own colours, set by BrandingContext on <html>. */
+.brand-primary {
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-foreground);
+  --primary-ink: var(--brand-ink);
+  --ring: var(--brand-ink);
+}
+.dark.brand-primary {
+  --primary: var(--brand-primary-dark);
+  --primary-foreground: var(--brand-primary-dark-foreground);
+  --primary-ink: var(--brand-ink-dark);
+  --ring: var(--brand-ink-dark);
+}
+.brand-sidebar {
+  --sidebar: var(--brand-sidebar);
+  --sidebar-foreground: var(--brand-sidebar-foreground);
+}
+
+/* A hidden chart tooltip must not widen the page on a phone. */
+.recharts-wrapper {
+  overflow-x: clip;
+}
+
 @layer base {
   * {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+  /* Lets wide content (tables, charts) scroll inside its card on a phone. */
+  .grid > * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-/* Urdu mode: applied to the portal's <main> content when the language
-   toggle is set to Urdu — right-to-left flow + the Nastaliq webfont. */
-[dir='rtl'] {
-  font-family: var(--font-urdu), serif;
+/* Urdu: the Nastaliq font, wherever Urdu text is shown. The portal's <main>
+   also switches to right-to-left. Nastaliq needs taller lines. */
+[dir='rtl'],
+[lang='ur'],
+[dir='rtl'] :is(h1, h2, h3) {
+  font-family: var(--font-urdu), var(--font-sans), serif;
+}
+[lang='ur'] {
+  line-height: 2;
 }

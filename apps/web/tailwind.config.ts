@@ -1,62 +1,68 @@
 import type { Config } from 'tailwindcss';
 
+// color-mix lets opacity variants such as bg-muted/50 work with CSS variables.
+const color = (name: string) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
+
+const status = (name: string) => ({
+  DEFAULT: color(name),
+  foreground: color(`${name}-foreground`),
+  soft: color(`${name}-soft`),
+  ink: color(`${name}-ink`),
+});
+
 const config: Config = {
   darkMode: ['class'],
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
     './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './lib/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {
       colors: {
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
-        card: {
-          DEFAULT: 'var(--card)',
-          foreground: 'var(--card-foreground)',
-        },
-        popover: {
-          DEFAULT: 'var(--popover)',
-          foreground: 'var(--popover-foreground)',
-        },
+        background: color('background'),
+        foreground: color('foreground'),
+        card: { DEFAULT: color('card'), foreground: color('card-foreground') },
+        popover: { DEFAULT: color('popover'), foreground: color('popover-foreground') },
         primary: {
-          DEFAULT: 'var(--primary)',
-          foreground: 'var(--primary-foreground)',
+          DEFAULT: color('primary'),
+          foreground: color('primary-foreground'),
+          ink: color('primary-ink'),
         },
-        secondary: {
-          DEFAULT: 'var(--secondary)',
-          foreground: 'var(--secondary-foreground)',
-        },
-        muted: {
-          DEFAULT: 'var(--muted)',
-          foreground: 'var(--muted-foreground)',
-        },
-        accent: {
-          DEFAULT: 'var(--accent)',
-          foreground: 'var(--accent-foreground)',
-        },
-        destructive: 'var(--destructive)',
-        border: 'var(--border)',
-        input: 'var(--input)',
-        ring: 'var(--ring)',
+        secondary: { DEFAULT: color('secondary'), foreground: color('secondary-foreground') },
+        muted: { DEFAULT: color('muted'), foreground: color('muted-foreground') },
+        accent: { DEFAULT: color('accent'), foreground: color('accent-foreground') },
+        destructive: status('destructive'),
+        warning: status('warning'),
+        success: status('success'),
+        info: status('info'),
+        plum: status('plum'),
+        border: color('border'),
+        input: color('input'),
+        ring: color('ring'),
         chart: {
-          '1': 'var(--chart-1)',
-          '2': 'var(--chart-2)',
-          '3': 'var(--chart-3)',
-          '4': 'var(--chart-4)',
-          '5': 'var(--chart-5)',
+          '1': color('chart-1'),
+          '2': color('chart-2'),
+          '3': color('chart-3'),
+          '4': color('chart-4'),
+          '5': color('chart-5'),
         },
-        sidebar: {
-          DEFAULT: 'var(--sidebar)',
-          foreground: 'var(--sidebar-foreground)',
-          primary: 'var(--sidebar-primary)',
-          'primary-foreground': 'var(--sidebar-primary-foreground)',
-          accent: 'var(--sidebar-accent)',
-          'accent-foreground': 'var(--sidebar-accent-foreground)',
-          border: 'var(--sidebar-border)',
-          ring: 'var(--sidebar-ring)',
-        },
+        sidebar: { DEFAULT: color('sidebar'), foreground: color('sidebar-foreground') },
+      },
+      fontFamily: {
+        sans: ['var(--brand-font, var(--font-sans))', 'system-ui', 'sans-serif'],
+        display: ['var(--brand-font, var(--font-display))', 'system-ui', 'sans-serif'],
+      },
+      // One scale for the whole app: 12 / 14 / 16 / 20 / 28 / 40.
+      fontSize: {
+        xs: ['0.75rem', '1rem'],
+        sm: ['0.875rem', '1.25rem'],
+        base: ['1rem', '1.5rem'],
+        lg: ['1.25rem', '1.75rem'],
+        xl: ['1.75rem', '2.125rem'],
+        '2xl': ['1.75rem', '2.125rem'],
+        '3xl': ['2.5rem', '2.75rem'],
       },
       borderRadius: {
         lg: 'var(--radius)',

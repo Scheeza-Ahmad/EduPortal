@@ -9,7 +9,6 @@ import { useAuthStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { Branding, defaultBranding, useBranding } from '@/lib/BrandingContext';
 import { defaultFeatures, SchoolFeatures, useFeatures } from '@/lib/FeaturesContext';
 import { ROLE_HOME } from '@/lib/roleHome';
@@ -22,7 +21,6 @@ interface LoginResponse {
 }
 
 type RoleValue = keyof typeof ROLE_HOME;
-type ColorName = 'purple' | 'blue' | 'green' | 'indigo' | 'orange' | 'yellow' | 'pink';
 
 interface RoleInfo {
   value: RoleValue;
@@ -30,74 +28,16 @@ interface RoleInfo {
   icon: string;
   description: string;
   loginTitle: string;
-  color: ColorName;
 }
 
 const ROLES: RoleInfo[] = [
-  { value: 'super_admin', label: 'Super Admin', icon: '🛡️', description: 'Platform management', loginTitle: 'Super Admin Login', color: 'purple' },
-  { value: 'school_admin', label: 'School Admin', icon: '🏫', description: 'School operations', loginTitle: 'School Admin Login', color: 'blue' },
-  { value: 'teacher', label: 'Teacher', icon: '👨‍🏫', description: 'Classes & activities', loginTitle: 'Teacher Login', color: 'green' },
-  { value: 'student', label: 'Student', icon: '🎓', description: 'My learning', loginTitle: 'Student Login', color: 'indigo' },
-  { value: 'finance', label: 'Finance', icon: '💰', description: 'Fees & payments', loginTitle: 'Finance Officer Login', color: 'yellow' },
-  { value: 'coordinator', label: 'Coordinator', icon: '🎯', description: 'Wing supervision', loginTitle: 'Coordinator Login', color: 'pink' },
+  { value: 'super_admin', label: 'Super Admin', icon: '🛡️', description: 'Platform management', loginTitle: 'Super Admin Login' },
+  { value: 'school_admin', label: 'School Admin', icon: '🏫', description: 'School operations', loginTitle: 'School Admin Login' },
+  { value: 'teacher', label: 'Teacher', icon: '👨‍🏫', description: 'Classes & activities', loginTitle: 'Teacher Login' },
+  { value: 'student', label: 'Student', icon: '🎓', description: 'My learning', loginTitle: 'Student Login' },
+  { value: 'finance', label: 'Finance', icon: '💰', description: 'Fees & payments', loginTitle: 'Finance Officer Login' },
+  { value: 'coordinator', label: 'Coordinator', icon: '🎯', description: 'Wing supervision', loginTitle: 'Coordinator Login' },
 ];
-
-// Literal Tailwind class strings (not built dynamically) so the JIT scanner
-// picks them all up — a template-string `border-${color}-400` would not.
-const COLOR_STYLES: Record<
-  ColorName,
-  { border: string; iconBg: string; text: string; button: string; ring: string }
-> = {
-  purple: {
-    border: 'border-purple-200 hover:border-purple-400 dark:border-purple-900',
-    iconBg: 'bg-purple-100 dark:bg-purple-950',
-    text: 'text-purple-600 dark:text-purple-400',
-    button: 'bg-purple-600 hover:bg-purple-700',
-    ring: 'focus-visible:ring-purple-500',
-  },
-  blue: {
-    border: 'border-blue-200 hover:border-blue-400 dark:border-blue-900',
-    iconBg: 'bg-blue-100 dark:bg-blue-950',
-    text: 'text-blue-600 dark:text-blue-400',
-    button: 'bg-blue-600 hover:bg-blue-700',
-    ring: 'focus-visible:ring-blue-500',
-  },
-  green: {
-    border: 'border-green-200 hover:border-green-400 dark:border-green-900',
-    iconBg: 'bg-green-100 dark:bg-green-950',
-    text: 'text-green-600 dark:text-green-400',
-    button: 'bg-green-600 hover:bg-green-700',
-    ring: 'focus-visible:ring-green-500',
-  },
-  indigo: {
-    border: 'border-indigo-200 hover:border-indigo-400 dark:border-indigo-900',
-    iconBg: 'bg-indigo-100 dark:bg-indigo-950',
-    text: 'text-indigo-600 dark:text-indigo-400',
-    button: 'bg-indigo-600 hover:bg-indigo-700',
-    ring: 'focus-visible:ring-indigo-500',
-  },
-  orange: {
-    border: 'border-orange-200 hover:border-orange-400 dark:border-orange-900',
-    iconBg: 'bg-orange-100 dark:bg-orange-950',
-    text: 'text-orange-600 dark:text-orange-400',
-    button: 'bg-orange-600 hover:bg-orange-700',
-    ring: 'focus-visible:ring-orange-500',
-  },
-  yellow: {
-    border: 'border-yellow-200 hover:border-yellow-400 dark:border-yellow-900',
-    iconBg: 'bg-yellow-100 dark:bg-yellow-950',
-    text: 'text-yellow-700 dark:text-yellow-400',
-    button: 'bg-yellow-500 hover:bg-yellow-600',
-    ring: 'focus-visible:ring-yellow-500',
-  },
-  pink: {
-    border: 'border-pink-200 hover:border-pink-400 dark:border-pink-900',
-    iconBg: 'bg-pink-100 dark:bg-pink-950',
-    text: 'text-pink-600 dark:text-pink-400',
-    button: 'bg-pink-600 hover:bg-pink-700',
-    ring: 'focus-visible:ring-pink-500',
-  },
-};
 
 type Step = 'role-select' | 'login' | 'forgot-request' | 'forgot-reset';
 
@@ -155,7 +95,6 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 
-  const colors = COLOR_STYLES[selectedRole.color];
 
   // The welcome email links to /login?setup=<email>: open straight on the
   // "enter code + choose password" step with the email filled in.
@@ -310,17 +249,13 @@ export default function LoginPage() {
 
           <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3">
             {VISIBLE_ROLES.map((role) => {
-              const c = COLOR_STYLES[role.color];
               return (
                 <button
                   key={role.value}
                   onClick={() => chooseRole(role)}
-                  className={cn(
-                    'flex flex-col items-center gap-2 rounded-xl border-2 bg-card p-5 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-lg',
-                    c.border
-                  )}
+                  className="flex flex-col items-center gap-2 rounded-lg border bg-card p-5 text-center transition-colors hover:border-primary hover:bg-accent"
                 >
-                  <div className={cn('flex h-12 w-12 items-center justify-center rounded-full text-2xl', c.iconBg)}>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-2xl" aria-hidden="true">
                     {role.icon}
                   </div>
                   <span className="text-sm font-semibold">{role.label}</span>
@@ -332,7 +267,7 @@ export default function LoginPage() {
 
           <button
             onClick={() => chooseRole(ROLES.find((r) => r.value === 'super_admin')!)}
-            className="mt-10 text-xs text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+            className="mt-10 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             School staff? Select your role above. Platform admin?{' '}
             <span className="underline underline-offset-2">Click here</span>
@@ -357,13 +292,13 @@ export default function LoginPage() {
         </button>
 
         <div className="mb-6 flex items-center gap-3">
-          <div className={cn('flex h-11 w-11 items-center justify-center rounded-full text-xl', colors.iconBg)}>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-xl" aria-hidden="true">
             {selectedRole.icon}
           </div>
           <div>
-            <h2 className={cn('text-xl font-semibold tracking-tight', colors.text)}>
+            <h1 className="text-lg font-semibold">
               {step === 'login' ? selectedRole.loginTitle : selectedRole.label}
-            </h2>
+            </h1>
             {step === 'login' && <p className="text-xs text-muted-foreground">Sign in to continue</p>}
           </div>
         </div>
@@ -371,13 +306,13 @@ export default function LoginPage() {
         {step === 'login' && (
           <>
             {loginNotice && (
-              <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700 dark:bg-green-950 dark:text-green-400">
+              <p className="mb-4 rounded-md bg-success-soft px-3 py-2 text-sm text-success-ink">
                 {loginNotice}
               </p>
             )}
 
             {roleMismatchNotice && (
-              <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-400">
+              <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink">
                 {roleMismatchNotice}
               </p>
             )}
@@ -392,7 +327,6 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={colors.ring}
                 />
               </div>
 
@@ -415,7 +349,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className={cn('pr-9', colors.ring)}
+                    className="pr-9"
                   />
                   <button
                     type="button"
@@ -429,12 +363,12 @@ export default function LoginPage() {
               </div>
 
               {loginError && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400" role="alert">
-                  ⚠️ {loginError}
+                <div className="rounded-md border border-destructive/40 bg-destructive-soft px-4 py-3 text-sm text-destructive-ink" role="alert">
+                  {loginError}
                 </div>
               )}
 
-              <Button type="submit" className={cn('w-full text-white', colors.button)} disabled={loginLoading}>
+              <Button type="submit" className="w-full" disabled={loginLoading}>
                 {loginLoading ? 'Signing in...' : 'Sign in'}
               </Button>
             </form>
@@ -466,7 +400,7 @@ export default function LoginPage() {
                 </p>
               )}
 
-              <Button type="submit" className={cn('w-full text-white', colors.button)} disabled={forgotLoading}>
+              <Button type="submit" className="w-full" disabled={forgotLoading}>
                 {forgotLoading ? 'Sending...' : 'Send reset code'}
               </Button>
 
@@ -488,7 +422,7 @@ export default function LoginPage() {
             </p>
 
             {forgotNotice && (
-              <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700 dark:bg-green-950 dark:text-green-400">
+              <p className="mb-4 rounded-md bg-success-soft px-3 py-2 text-sm text-success-ink">
                 {forgotNotice}
               </p>
             )}
@@ -538,7 +472,7 @@ export default function LoginPage() {
                 </p>
               )}
 
-              <Button type="submit" className={cn('w-full text-white', colors.button)} disabled={resetLoading}>
+              <Button type="submit" className="w-full" disabled={resetLoading}>
                 {resetLoading ? 'Resetting...' : 'Reset password'}
               </Button>
 

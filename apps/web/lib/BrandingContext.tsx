@@ -2,6 +2,7 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { darkenColor, isHexColor, readableOn, textOn } from './color';
 import { useAuthStore } from './store';
 
 export interface Branding {
@@ -15,23 +16,46 @@ export interface Branding {
   loginMessage: string | null;
 }
 
-// Matches shadcn/ui's own zinc-based default theme exactly (see globals.css)
-// — a school with no branding set should look pixel-identical to the
-// original, unbranded EduPortal, not some other "default" color.
 export const defaultBranding: Branding = {
   portalName: 'EduPortal',
   logoUrl: null,
-  primaryColor: '#18181b', // zinc-900
-  sidebarColor: '#09090b', // zinc-950
-  accentColor: '#18181b',
-  fontFamily: 'Inter',
+  primaryColor: '#2f5d9e',
+  sidebarColor: null,
+  accentColor: '#e0a526',
+  fontFamily: 'Public Sans',
   loginBgColor: '#ffffff',
   loginMessage: null,
 };
 
-function isDefaultBranding(b: Branding): boolean {
-  return b.primaryColor === defaultBranding.primaryColor;
+// What a school has when nobody picked a colour: the database default, or
+// the default of an earlier version of this app.
+const UNSET_COLORS = [defaultBranding.primaryColor, '#1a56db', '#18181b'];
+
+/** The school's own main colour, or null when it uses the EduPortal look. */
+function ownPrimary(b: Branding): string | null {
+  const color = b.primaryColor?.toLowerCase();
+  return isHexColor(color) && !UNSET_COLORS.includes(color) ? color : null;
 }
+
+/** The sidebar the school picked, or a dark shade of its main colour. */
+function ownSidebar(b: Branding): string | null {
+  const color = b.sidebarColor?.toLowerCase();
+  if (isHexColor(color) && color !== '#09090b') return color;
+  const primary = ownPrimary(b);
+  return primary && darkenColor(primary);
+}
+
+// Loaded in app/layout.tsx. 'Inter' is the database default: not a choice.
+export const BRAND_FONTS: Record<string, string> = {
+  Roboto: 'var(--font-roboto)',
+  Poppins: 'var(--font-poppins)',
+  'Open Sans': 'var(--font-open-sans)',
+};
+
+// Backgrounds that brand-coloured text has to be readable on (globals.css:
+// the darkest light surface and the lightest dark one).
+const LIGHT_PAPER = '#e6ebf3';
+const DARK_CARD = '#2a3650';
 
 // Each school's look is cached under its own key, so two schools used on
 // the same PC never see each other's colors. The old single shared key is
@@ -68,7 +92,7 @@ export function openBrandingPreview(draft: Branding): void {
 interface BrandingContextValue {
   branding: Branding;
   setBranding: (b: Branding) => void;
-  /** Repaints the DOM back to the shadcn defaults — used by the Super Admin
+  /** Back to the EduPortal look — used by the Super Admin
    * portal, which never shows a school's look. Schools' saved branding is
    * left alone. */
   resetToDefaultBranding: () => void;
@@ -80,54 +104,36 @@ export const BrandingContext = createContext<BrandingContextValue>({
   resetToDefaultBranding: () => {},
 });
 
-/** Darkens a hex color by a fixed amount — used as the sidebar fallback when
- * no explicit sidebar color is set. */
-export function darkenColor(hex: string, amount = 40): string {
-  const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : defaultBranding.primaryColor;
-  const r = Math.max(0, parseInt(clean.slice(1, 3), 16) - amount);
-  const g = Math.max(0, parseInt(clean.slice(3, 5), 16) - amount);
-  const b = Math.max(0, parseInt(clean.slice(5, 7), 16) - amount);
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
-
-/** Applies branding as CSS custom properties + body font, so plain CSS
- * (`bg-primary`, `var(--brand-*)`) picks it up without a React re-render.
- *
- * This project's `--primary` (see globals.css / tailwind.config.ts:
- * `primary: { DEFAULT: 'var(--primary)' }`) holds a complete, ready-to-use
- * CSS color value (an `oklch(...)` by default) — nothing wraps it in
- * `hsl()`/`oklch()` at the point of use. A plain hex string is just as valid
- * a CSS color there, so it's set directly with no color-space conversion.
- *
- * For the *default* (unbranded) look, this deliberately does nothing to
- * `--primary` and friends — it removes any previous override instead, so
- * globals.css's own zinc theme is what actually renders, pixel-for-pixel,
- * rather than a JS-applied approximation of it. Only a school with real
- * custom branding gets its colors written as CSS variables here. */
+/** Puts the school's colours and font on <html>. globals.css turns them into
+ * --primary, --sidebar and so on, for light and dark mode. Text colours are
+ * worked out here, so a pale or very dark brand colour stays readable. */
 export function applyBrandingToDOM(branding: Branding): void {
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
+  const primary = ownPrimary(branding);
+  // A very dark colour would leave a button invisible on a dark page.
+  const primaryDark = primary && readableOn(primary, '#000000', 2.6);
+  const sidebar = ownSidebar(branding);
+  const font = BRAND_FONTS[branding.fontFamily];
 
-  if (isDefaultBranding(branding)) {
-    root.style.removeProperty('--primary');
-    root.style.removeProperty('--brand-primary');
-    root.style.removeProperty('--brand-sidebar');
-    root.style.removeProperty('--brand-accent');
-    root.style.removeProperty('--brand-font');
-    document.body.style.fontFamily = ''; // back to the next/font Inter class default
-    return;
+  const variables: Record<string, string | null> = {
+    '--brand-primary': primary,
+    '--brand-primary-foreground': primary && textOn(primary),
+    '--brand-primary-dark': primaryDark,
+    '--brand-primary-dark-foreground': primaryDark && textOn(primaryDark),
+    '--brand-ink': primary && readableOn(primary, LIGHT_PAPER),
+    '--brand-ink-dark': primary && readableOn(primary, DARK_CARD),
+    '--brand-sidebar': sidebar,
+    '--brand-sidebar-foreground': sidebar && textOn(sidebar),
+    '--brand-font': font ?? null,
+  };
+  for (const [name, value] of Object.entries(variables)) {
+    if (value) root.style.setProperty(name, value);
+    else root.style.removeProperty(name);
   }
-
-  const sidebarColor = branding.sidebarColor || darkenColor(branding.primaryColor);
-
-  root.style.setProperty('--primary', branding.primaryColor);
-  root.style.setProperty('--brand-primary', branding.primaryColor);
-  root.style.setProperty('--brand-sidebar', sidebarColor);
-  root.style.setProperty('--brand-accent', branding.accentColor);
-  root.style.setProperty('--brand-font', branding.fontFamily);
-
-  document.body.style.fontFamily = `${branding.fontFamily}, sans-serif`;
+  root.classList.toggle('brand-primary', primary !== null);
+  root.classList.toggle('brand-sidebar', sidebar !== null);
 }
 
 export function BrandingProvider({ children }: { children: ReactNode }) {

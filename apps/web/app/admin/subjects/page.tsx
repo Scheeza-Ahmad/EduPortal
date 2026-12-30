@@ -145,7 +145,7 @@ export default function SubjectsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Subjects</h1>
         <Button onClick={openAddDialog}>Add Subject</Button>
       </div>
@@ -154,7 +154,7 @@ export default function SubjectsPage() {
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">Class Subjects</CardTitle>
           <Select value={String(classNumber)} onValueChange={(v) => setClassNumber(Number(v))}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger aria-label="Class" className="w-[200px]">
               <SelectValue placeholder="Select a class" />
             </SelectTrigger>
             <SelectContent>

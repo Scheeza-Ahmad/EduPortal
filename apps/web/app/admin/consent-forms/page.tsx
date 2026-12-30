@@ -49,9 +49,9 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 const RESPONSE_ICON: Record<string, string> = { approved: '✅', rejected: '❌', pending: '⏳' };
 const RESPONSE_STYLE: Record<string, string> = {
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
-  pending: 'bg-gray-100 text-gray-700',
+  approved: 'bg-success-soft text-success-ink',
+  rejected: 'bg-destructive-soft text-destructive-ink',
+  pending: 'bg-muted text-muted-foreground',
 };
 
 export default function AdminConsentFormsPage() {
@@ -127,7 +127,7 @@ export default function AdminConsentFormsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Consent Forms</h1>
         <Button
           onClick={() => {
@@ -146,7 +146,7 @@ export default function AdminConsentFormsPage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : forms.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No consent forms yet.
           </CardContent>
         </Card>
@@ -197,24 +197,27 @@ export default function AdminConsentFormsPage() {
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="space-y-2">
-              <Label>Title</Label>
+              <Label htmlFor="title">Title</Label>
               <Input
+                id="title"
                 required
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Description</Label>
+              <Label htmlFor="description">Description</Label>
               <Textarea
+                id="description"
                 required
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Due Date</Label>
+              <Label htmlFor="due-date">Due Date</Label>
               <Input
+                id="due-date"
                 type="date"
                 required
                 value={form.dueDate}

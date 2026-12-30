@@ -108,23 +108,23 @@ export default function CoordinatorAnnouncementsPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label>Title</Label>
-              <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
+              <Label htmlFor="title">Title</Label>
+              <Input id="title" required value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Body</Label>
-              <Textarea required value={body} onChange={(e) => setBody(e.target.value)} />
+              <Label htmlFor="body">Body</Label>
+              <Textarea id="body" required value={body} onChange={(e) => setBody(e.target.value)} />
             </div>
             <div className="flex items-center gap-2">
-              <Switch checked={targetWing} onCheckedChange={setTargetWing} />
-              <Label className="!mt-0">Post to entire wing</Label>
+              <Switch id="target-wing" checked={targetWing} onCheckedChange={setTargetWing} />
+              <Label htmlFor="target-wing" className="!mt-0">Post to entire wing</Label>
             </div>
 
             {targetWing && (
               <div className="space-y-2">
-                <Label>Audience</Label>
+                <Label htmlFor="audience">Audience</Label>
                 <Select value={audience} onValueChange={(v) => setAudience(v as Audience)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="audience">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -162,7 +162,7 @@ export default function CoordinatorAnnouncementsPage() {
         <div className="space-y-3">
           {announcements.map((a) => (
             <Card key={a.id}>
-              <CardContent className="flex items-start justify-between gap-4 pt-6">
+              <CardContent className="flex items-start justify-between gap-4 pt-5">
                 <div>
                   <div className="font-medium">{a.title}</div>
                   <p className="mt-1 text-sm text-muted-foreground">{a.body}</p>

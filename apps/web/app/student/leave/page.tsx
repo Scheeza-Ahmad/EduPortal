@@ -37,9 +37,9 @@ interface LeaveRow {
 }
 
 const STATUS: Record<LeaveRow['status'], { label: string; className: string }> = {
-  pending: { label: 'Waiting', className: 'bg-yellow-100 text-yellow-800' },
-  approved: { label: 'Approved', className: 'bg-green-100 text-green-800' },
-  rejected: { label: 'Not approved', className: 'bg-red-100 text-red-800' },
+  pending: { label: 'Waiting', className: 'bg-warning-soft text-warning-ink' },
+  approved: { label: 'Approved', className: 'bg-success-soft text-success-ink' },
+  rejected: { label: 'Not approved', className: 'bg-destructive-soft text-destructive-ink' },
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -109,7 +109,7 @@ export default function StudentLeavePage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : requests.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No leave requests yet. Your class teacher sees a request as soon as you send it.
           </CardContent>
         </Card>

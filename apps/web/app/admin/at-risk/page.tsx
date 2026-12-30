@@ -35,14 +35,14 @@ interface AtRiskStudent {
 }
 
 const RISK_BADGE_STYLE: Record<string, string> = {
-  high: 'bg-red-100 text-red-800',
-  medium: 'bg-yellow-100 text-yellow-800',
+  high: 'bg-destructive-soft text-destructive-ink',
+  medium: 'bg-warning-soft text-warning-ink',
 };
 
 function riskBarColor(score: number): string {
-  if (score >= 70) return '#ef4444';
-  if (score >= 40) return '#eab308';
-  return '#22c55e';
+  if (score >= 70) return 'var(--destructive)';
+  if (score >= 40) return 'var(--warning)';
+  return 'var(--success)';
 }
 
 const RECOMMENDATION_BY_REASON: Record<string, string> = {
@@ -82,21 +82,21 @@ export default function AtRiskStudentsPage() {
 
       <div className="grid grid-cols-2 gap-4 sm:w-96">
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">🔴 High Risk</div>
-            <div className="mt-1 text-2xl font-bold text-red-600">{highCount}</div>
+            <div className="mt-1 text-2xl font-bold text-destructive-ink">{highCount}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">🟡 Medium Risk</div>
-            <div className="mt-1 text-2xl font-bold text-yellow-600">{mediumCount}</div>
+            <div className="mt-1 text-2xl font-bold text-warning-ink">{mediumCount}</div>
           </CardContent>
         </Card>
       </div>
 
       <Select value={filter} onValueChange={setFilter}>
-        <SelectTrigger className="w-48">
+        <SelectTrigger aria-label="Risk level" className="w-48">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -108,7 +108,7 @@ export default function AtRiskStudentsPage() {
 
       {filtered.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No students match this filter 🎉
           </CardContent>
         </Card>

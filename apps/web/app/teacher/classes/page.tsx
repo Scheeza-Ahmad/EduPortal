@@ -54,7 +54,7 @@ export default function MyClassesPage() {
 
       {classes.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             You aren&apos;t assigned to any classes yet.
           </CardContent>
         </Card>

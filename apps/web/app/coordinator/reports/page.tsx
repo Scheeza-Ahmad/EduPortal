@@ -110,13 +110,13 @@ export default function CoordinatorReportsPage() {
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-2">
-          <Label>Month/Year</Label>
-          <Input type="month" placeholder="2026-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
+          <Label htmlFor="month-year">Month/Year</Label>
+          <Input id="month-year" type="month" placeholder="2026-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
         </div>
         <div className="space-y-2">
-          <Label>Status</Label>
+          <Label htmlFor="status">Status</Label>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-44">
+            <SelectTrigger id="status" className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -138,7 +138,7 @@ export default function CoordinatorReportsPage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : reports.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">No reports found.</CardContent>
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">No reports found.</CardContent>
         </Card>
       ) : (
         <div className="rounded-md border">
@@ -211,8 +211,8 @@ export default function CoordinatorReportsPage() {
                 onSubmit={(e: FormEvent) => e.preventDefault()}
                 className="space-y-2"
               >
-                <Label>Coordinator Comment</Label>
-                <Textarea value={comment} onChange={(e) => setComment(e.target.value)} />
+                <Label htmlFor="coordinator-comment">Coordinator Comment</Label>
+                <Textarea id="coordinator-comment" value={comment} onChange={(e) => setComment(e.target.value)} />
               </form>
 
               {reviewError && (

@@ -71,7 +71,7 @@ export default function StudentInsightsPage() {
 
       {!insights ? (
         <Card>
-          <CardContent className="space-y-2 pt-6 text-center">
+          <CardContent className="space-y-2 pt-5 text-center">
             <p className="text-sm text-muted-foreground">{reason}</p>
             <p className="text-xs text-muted-foreground">
               💡 Tip: submit and get graded on a few more activities to unlock personalized insights.
@@ -119,7 +119,7 @@ export default function StudentInsightsPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {insights.subjectInsights.map((s) => (
                 <Card key={s.subjectName}>
-                  <CardContent className="space-y-3 pt-6">
+                  <CardContent className="space-y-3 pt-5">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{s.subjectName}</span>
                       <span className="text-sm font-semibold">
@@ -129,7 +129,7 @@ export default function StudentInsightsPage() {
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className={
-                          s.percentage >= 70 ? 'h-full bg-green-500' : s.percentage >= 50 ? 'h-full bg-yellow-500' : 'h-full bg-red-500'
+                          s.percentage >= 70 ? 'h-full bg-success' : s.percentage >= 50 ? 'h-full bg-warning' : 'h-full bg-destructive'
                         }
                         style={{ width: `${Math.min(100, s.percentage)}%` }}
                       />

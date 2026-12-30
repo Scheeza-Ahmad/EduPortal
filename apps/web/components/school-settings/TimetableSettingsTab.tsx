@@ -177,7 +177,7 @@ export function TimetableSettingsTab() {
   return (
     <div className="max-w-xl space-y-6">
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="space-y-4 pt-5">
           <p className="text-sm font-medium">School Hours</p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -203,7 +203,7 @@ export function TimetableSettingsTab() {
       </Card>
 
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="space-y-4 pt-5">
           <p className="text-sm font-medium">Period Settings</p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -242,7 +242,7 @@ export function TimetableSettingsTab() {
       </Card>
 
       <Card>
-        <CardContent className="space-y-3 pt-6">
+        <CardContent className="space-y-3 pt-5">
           <p className="text-sm font-medium">Working Days</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {DAY_OPTIONS.map((day) => (
@@ -261,7 +261,7 @@ export function TimetableSettingsTab() {
       </Card>
 
       <Card>
-        <CardContent className="space-y-3 pt-6">
+        <CardContent className="space-y-3 pt-5">
           <div>
             <p className="text-sm font-medium">Day-Specific Timings</p>
             <p className="text-xs text-muted-foreground">

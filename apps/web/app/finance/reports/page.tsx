@@ -44,10 +44,10 @@ const REPORT_STATUS_VARIANT: Record<string, 'default' | 'outline' | 'secondary'>
 };
 
 const FEE_STATUS_STYLE: Record<string, string> = {
-  paid: 'bg-green-100 text-green-800 hover:bg-green-100',
-  unpaid: 'bg-gray-100 text-gray-700 hover:bg-gray-100',
-  partial: 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100',
-  overdue: 'bg-red-100 text-red-800 hover:bg-red-100',
+  paid: 'bg-success-soft text-success-ink',
+  unpaid: 'bg-muted text-muted-foreground',
+  partial: 'bg-warning-soft text-warning-ink',
+  overdue: 'bg-destructive-soft text-destructive-ink',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -173,7 +173,7 @@ export default function FinanceReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Finance Reports</h1>
         <Button
           onClick={() => {
@@ -256,8 +256,9 @@ export default function FinanceReportsPage() {
           </DialogHeader>
           <form onSubmit={handleGenerate} className="space-y-4">
             <div className="space-y-2">
-              <Label>Month/Year</Label>
+              <Label htmlFor="month-year">Month/Year</Label>
               <Input
+                id="month-year"
                 type="month"
                 required
                 placeholder="2026-09"

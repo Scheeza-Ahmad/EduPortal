@@ -25,8 +25,8 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 7 — Design foundation
-      (Fix Phases 1–6 DONE, 2026-12-07)
+  >>> ACTIVE: FIX PHASE 8 — see "AUDIT FIX PHASES"
+      (Fix Phases 1–6 DONE, 2026-12-07; Fix Phase 7 DONE, 2026-12-30)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -542,7 +542,7 @@ Status: DONE + TESTED (2026-12-30) — branch fix/seven-bugs.
   Tests: 101 API checks, all 6 roles in the browser (60 pages, no
   errors), late payment / leave / attachment / bell by clicking.
 
-  Known, still open: 26 pages are wider than a phone screen (Phase 7).
+  26 pages were wider than a phone screen: fixed in Fix Phase 7.
 
 ----------------------------------------------------------------
 SMALL BUGS (between Fix Phase 6 and 7)
@@ -581,7 +581,8 @@ Status: DONE + TESTED (2026-12-30) — branch fix/small-bugs.
 
 ----------------------------------------------------------------
 FIX PHASE 7 — DESIGN FOUNDATION ("school register" direction)
-Status: PENDING — design direction to be confirmed at phase start
+Status: DONE + TESTED (2026-12-30) — branch fix/phase-7-design.
+        No API or database change.
 ----------------------------------------------------------------
 
   Palette:  paper #F6F7F9, ink #1E2A44, ink-blue primary #2F5D9E
@@ -592,21 +593,38 @@ Status: PENDING — design direction to be confirmed at phase start
             tabular numbers), Noto Nastaliq Urdu (Urdu mode).
             Scale 12 / 14 / 16 / 20 / 28 / 40.
 
-  [ ] D1  Design tokens as CSS variables (light + dark); remove the
-          334 hard-coded colour classes; Button / Badge / nav use
-          the brand variables so school branding reaches everything.
-  [ ] D2  One shared AppShell (sidebar + header + mobile nav) used
-          by all 6 portals instead of 6 copied layouts.
-  [ ] D7  Fonts + type scale applied app-wide.
-  [ ] D9  Accessibility basics: aria-labels on icon buttons,
-          keyboard-closable mobile nav, visible 2px focus rings,
-          colour contrast AA.
+  [x] D1  Design tokens as CSS variables, light + dark (globals.css,
+          tailwind.config.ts). No hard-coded colour classes left. A
+          school's colours, sidebar and font reach buttons, nav and
+          badges; text colours are worked out so a pale or very dark
+          brand colour stays readable (lib/color.ts). The brand fonts
+          were never loaded before; now they are.
+  [x] D2  One shared AppShell (components/app-shell.tsx) used by all 6
+          portals instead of 6 copied layouts.
+  [x] D7  Fonts + type scale applied app-wide.
+  [x] D9  Accessibility basics: names on icon buttons, filters and form
+          fields, mobile menu closes with Esc and gives focus back,
+          "Skip to content", 2px focus rings, colour contrast AA.
+  [x]     Phones: the 26 pages that were wider than the screen now fit
+          (wide tables scroll inside their own box).
 
-  Test:
-    - Every portal uses the same shell; changing school brand
-      colour updates buttons, nav, badges.
-    - Keyboard-only walkthrough of nav + dialogs.
-    - Light + dark mode screenshots of each portal reviewed.
+  Also: font files are in the project (apps/web/app/fonts), so a build no
+  longer fails when Google Fonts can't be reached.
+
+  Tests (built website, Edge):
+    - 60 pages of all 6 roles: no errors, none wider than a phone (375px),
+      light + dark contrast included in the axe (WCAG A/AA) check.
+      One finding left: the slices of the super admin's submission donut
+      have no name for screen readers (chart work, Fix Phase 8).
+    - Three school brands (green, very pale, very dark) + default: buttons,
+      nav, badges, font; light + dark; login page stays default.
+    - Keyboard only: skip link, mobile menu, dialog, focus ring.
+    - Urdu mode, finance wizard, wrong-portal page, charts, six logins and
+      the click-through journeys from the last two rounds.
+    - Screenshots of every portal looked at, light + dark + phone.
+
+  Left for Fix Phase 8: login page, emoji, "Loading..." texts, chart
+  colours, date format.
 
 ----------------------------------------------------------------
 FIX PHASE 8 — PAGE REDESIGN
@@ -747,7 +765,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 7 next)
+  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 8 next)
 
 ================================================================
 END OF FILE

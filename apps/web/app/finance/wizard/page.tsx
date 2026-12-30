@@ -174,40 +174,45 @@ export default function FinanceWizardPage() {
           <CardContent>
             <form onSubmit={handleStep1Submit} className="space-y-4">
               <div className="space-y-2">
-                <Label>School Name</Label>
-                <Input value={loadingSchool ? 'Loading...' : schoolName} disabled readOnly />
+                <Label htmlFor="school-name">School Name</Label>
+                <Input id="school-name" value={loadingSchool ? 'Loading...' : schoolName} disabled readOnly />
               </div>
               <div className="space-y-2">
-                <Label>Principal Name</Label>
+                <Label htmlFor="principal-name">Principal Name</Label>
                 <Input
+                  id="principal-name"
                   value={settingsForm.principalName}
                   onChange={(e) => setSettingsForm((f) => ({ ...f, principalName: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Address</Label>
+                <Label htmlFor="address">Address</Label>
                 <Textarea
+                  id="address"
                   value={settingsForm.address}
                   onChange={(e) => setSettingsForm((f) => ({ ...f, address: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Phone</Label>
+                <Label htmlFor="phone">Phone</Label>
                 <Input
+                  id="phone"
                   value={settingsForm.phone}
                   onChange={(e) => setSettingsForm((f) => ({ ...f, phone: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Invoice Prefix</Label>
+                <Label htmlFor="invoice-prefix">Invoice Prefix</Label>
                 <Input
+                  id="invoice-prefix"
                   value={settingsForm.invoicePrefix}
                   onChange={(e) => setSettingsForm((f) => ({ ...f, invoicePrefix: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Invoice Footer Text (optional)</Label>
+                <Label htmlFor="invoice-footer-text">Invoice Footer Text (optional)</Label>
                 <Textarea
+                  id="invoice-footer-text"
                   value={settingsForm.invoiceFooterText}
                   onChange={(e) => setSettingsForm((f) => ({ ...f, invoiceFooterText: e.target.value }))}
                 />
@@ -229,8 +234,9 @@ export default function FinanceWizardPage() {
             <form onSubmit={handleStep2Submit} className="space-y-4">
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Grace Period (days)</Label>
+                  <Label htmlFor="grace-period">Grace Period (days)</Label>
                   <Input
+                    id="grace-period"
                     type="number"
                     min={0}
                     value={lateFeeForm.gracePeriodDays}
@@ -238,8 +244,9 @@ export default function FinanceWizardPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Fine Per Period (PKR)</Label>
+                  <Label htmlFor="fine-per-period">Fine Per Period (PKR)</Label>
                   <Input
+                    id="fine-per-period"
                     type="number"
                     min={0}
                     value={lateFeeForm.finePerPeriod}
@@ -247,8 +254,9 @@ export default function FinanceWizardPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Period Length (days)</Label>
+                  <Label htmlFor="period-length">Period Length (days)</Label>
                   <Input
+                    id="period-length"
                     type="number"
                     min={1}
                     value={lateFeeForm.periodDays}

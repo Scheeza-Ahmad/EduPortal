@@ -8,6 +8,7 @@ import { useAuthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { StatCard } from '@/components/shared/StatCard';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
@@ -122,23 +123,23 @@ export default function CoordinatorDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Row 1 — Welcome banner */}
-      <div className="rounded-lg bg-zinc-900 p-5 text-white">
+      <div className="rounded-lg bg-sidebar p-5 text-sidebar-foreground">
         <h1 className="text-lg font-semibold">
           Welcome, {userName ?? 'Coordinator'} — {data.wingLabel.split(' (')[0]} Coordinator
         </h1>
-        <p className="mt-1 text-sm text-zinc-300">
+        <p className="mt-1 text-sm text-sidebar-foreground/80">
           {data.wingLabel} | {monthYearLabel()}
         </p>
       </div>
 
       {/* Row 2 — Stats cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Total Teachers" value={String(data.stats.totalTeachers)} bg="#6366f1" icon="👩‍🏫" />
-        <StatCard label="Total Students" value={String(data.stats.totalStudents)} bg="#3b82f6" icon="🎓" />
-        <StatCard label="Total Classes" value={String(data.stats.totalClasses)} bg="#8b5cf6" icon="🏫" />
-        <StatCard label="Activities This Month" value={String(data.stats.activitiesThisMonth)} bg="#22c55e" icon="📝" />
-        <StatCard label="Submission Rate" value={`${data.stats.submissionRate}%`} bg="#f97316" icon="📊" />
-        <StatCard label="Pending Reports" value={String(data.stats.pendingReports)} bg="#ef4444" icon="📋" />
+        <StatCard label="Total Teachers" value={String(data.stats.totalTeachers)} />
+        <StatCard label="Total Students" value={String(data.stats.totalStudents)} />
+        <StatCard label="Total Classes" value={String(data.stats.totalClasses)} />
+        <StatCard label="Activities This Month" value={String(data.stats.activitiesThisMonth)} />
+        <StatCard label="Submission Rate" value={`${data.stats.submissionRate}%`} />
+        <StatCard label="Pending Reports" value={String(data.stats.pendingReports)} />
       </div>
 
       {/* Row 3 — Teacher activity + report status donut */}
@@ -196,7 +197,7 @@ export default function CoordinatorDashboardPage() {
                       <PieChart>
                         <Pie data={donutData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2}>
                           {donutData.map((entry) => (
-                            <Cell key={entry.name} fill={REPORT_STATUS_COLORS[entry.name] ?? '#94a3b8'} />
+                            <Cell key={entry.name} aria-label={`${entry.name}: ${entry.value}`} fill={REPORT_STATUS_COLORS[entry.name] ?? '#94a3b8'} />
                           ))}
                         </Pie>
                         <Tooltip />
@@ -346,24 +347,12 @@ export default function CoordinatorDashboardPage() {
   );
 }
 
-function StatCard({ icon, label, value, bg }: { icon: string; label: string; value: string; bg: string }) {
-  return (
-    <div className="rounded-lg p-4 text-white shadow-sm" style={{ backgroundColor: bg }}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium opacity-90">{label}</span>
-        <span className="text-lg">{icon}</span>
-      </div>
-      <div className="mt-2 text-lg font-semibold">{value}</div>
-    </div>
-  );
-}
-
 function StatusPill({ status }: { status: 'active' | 'low' | 'inactive' }) {
   const style =
     status === 'active'
-      ? 'bg-green-100 text-green-800'
+      ? 'bg-success-soft text-success-ink'
       : status === 'low'
-        ? 'bg-yellow-100 text-yellow-800'
-        : 'bg-red-100 text-red-800';
-  return <Badge variant="outline" className={`${style} hover:${style}`}>{status.toUpperCase()}</Badge>;
+        ? 'bg-warning-soft text-warning-ink'
+        : 'bg-destructive-soft text-destructive-ink';
+  return <Badge variant="outline" className={style}>{status.toUpperCase()}</Badge>;
 }

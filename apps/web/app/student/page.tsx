@@ -196,7 +196,7 @@ export default function StudentDashboardPage() {
                   paddingAngle={2}
                 >
                   {ATTENDANCE_DONUT_CONFIG.map((c) => (
-                    <Cell key={c.key} fill={c.color} stroke="#fcfcfb" strokeWidth={2} />
+                    <Cell key={c.key} aria-label={`${c.name}: ${attendanceCounts[c.key]}`} fill={c.color} stroke="#fcfcfb" strokeWidth={2} />
                   ))}
                 </Pie>
                 <Legend wrapperStyle={{ fontSize: 12 }} />

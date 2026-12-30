@@ -297,13 +297,13 @@ export default function StudentFeesPage() {
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-2">
-          <Label>Month/Year</Label>
-          <Input type="month" placeholder="2026-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
+          <Label htmlFor="month-year">Month/Year</Label>
+          <Input id="month-year" type="month" placeholder="2026-09" value={monthYear} onChange={(e) => setMonthYear(e.target.value)} />
         </div>
         <div className="space-y-2">
-          <Label>Status</Label>
+          <Label htmlFor="status">Status</Label>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger id="status" className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -316,9 +316,9 @@ export default function StudentFeesPage() {
           </Select>
         </div>
         <div className="space-y-2">
-          <Label>Class</Label>
+          <Label htmlFor="class">Class</Label>
           <Select value={classNumber} onValueChange={setClassNumber}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger id="class" className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -388,7 +388,7 @@ export default function StudentFeesPage() {
                         Discount
                       </Button>
                       {fee.status === 'paid' ? (
-                        <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Fully Paid</Badge>
+                        <Badge className="bg-success-soft text-success-ink">Fully Paid</Badge>
                       ) : (
                         <Button size="sm" onClick={() => openPaymentDialog(fee)}>
                           Pay
@@ -411,9 +411,9 @@ export default function StudentFeesPage() {
           </DialogHeader>
           <form onSubmit={handleApplyDiscount} className="space-y-4">
             <div className="space-y-2">
-              <Label>Discount Policy</Label>
+              <Label htmlFor="discount-policy">Discount Policy</Label>
               <Select value={selectedPolicyId} onValueChange={setSelectedPolicyId}>
-                <SelectTrigger>
+                <SelectTrigger id="discount-policy">
                   <SelectValue placeholder="Select a policy" />
                 </SelectTrigger>
                 <SelectContent>

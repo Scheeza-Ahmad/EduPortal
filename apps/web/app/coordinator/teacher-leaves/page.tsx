@@ -27,9 +27,9 @@ interface TeacherLeaveRow {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
+  pending: 'bg-warning-soft text-warning-ink',
+  approved: 'bg-success-soft text-success-ink',
+  rejected: 'bg-destructive-soft text-destructive-ink',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -92,7 +92,7 @@ export default function CoordinatorTeacherLeavesPage() {
       ) : (
         <>
           <Card>
-            <CardContent className="pt-6">
+            <CardContent className="pt-5">
               <h2 className="mb-3 text-sm font-medium">Pending ({pending.length})</h2>
               {pending.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No pending leave requests.</p>
@@ -143,7 +143,7 @@ export default function CoordinatorTeacherLeavesPage() {
           </Card>
 
           <Card>
-            <CardContent className="pt-6">
+            <CardContent className="pt-5">
               <h2 className="mb-3 text-sm font-medium">Reviewed</h2>
               {reviewed.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No reviewed leave requests yet.</p>

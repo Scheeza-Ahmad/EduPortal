@@ -78,13 +78,13 @@ function getErrorMessage(err: unknown, fallback: string): string {
  * differently depending on whether the due date has already passed. */
 function activityDisplayStatus(activity: Activity): { label: string; className: string } {
   if (activity.mySubmission?.grade) {
-    return { label: `${activity.mySubmission.grade.marks} / ${activity.totalMarks}`, className: 'font-medium text-green-600' };
+    return { label: `${activity.mySubmission.grade.marks} / ${activity.totalMarks}`, className: 'font-medium text-success-ink' };
   }
   if (activity.mySubmission) {
-    return { label: 'Submitted — Awaiting Grade', className: 'text-orange-700 dark:text-orange-400' };
+    return { label: 'Submitted — Awaiting Grade', className: 'text-warning-ink' };
   }
   if (new Date(activity.dueDate) < new Date()) {
-    return { label: 'Missed', className: 'font-medium text-red-600' };
+    return { label: 'Missed', className: 'font-medium text-destructive-ink' };
   }
   return { label: 'Pending', className: 'text-muted-foreground' };
 }
@@ -174,7 +174,7 @@ export default function StudentSubjectPage() {
         <p className="text-sm text-muted-foreground">Loading subject...</p>
       ) : error ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 pt-6 text-center">
+          <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
             <p className="text-sm text-destructive">{error}</p>
             <Button variant="outline" size="sm" onClick={load}>
               Retry

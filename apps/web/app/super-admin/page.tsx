@@ -134,7 +134,7 @@ function StatCard({
             <span
               className={cn(
                 'text-xs font-medium',
-                delta > 0 ? 'text-[#006300]' : delta < 0 ? 'text-destructive' : 'text-muted-foreground'
+                delta > 0 ? 'text-success-ink' : delta < 0 ? 'text-destructive' : 'text-muted-foreground'
               )}
             >
               {delta > 0 ? '+' : ''}

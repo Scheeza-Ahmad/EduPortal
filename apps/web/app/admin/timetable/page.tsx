@@ -312,11 +312,11 @@ export default function TimetablePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Timetable</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger aria-label="Class" className="w-[200px]">
               <SelectValue placeholder="Select a class" />
             </SelectTrigger>
             <SelectContent>
@@ -383,7 +383,7 @@ export default function TimetablePage() {
                       <TableCell>{slot.subject.name}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {slot.subject.teacher?.name ?? (
-                          <Badge variant="destructive" className="text-[10px]">
+                          <Badge variant="destructive" className="text-xs">
                             Not Assigned
                           </Badge>
                         )}
@@ -428,12 +428,12 @@ export default function TimetablePage() {
             })()}
 
             <div className="space-y-2">
-              <Label>Subject</Label>
+              <Label htmlFor="subject">Subject</Label>
               <Select
                 value={form.subjectId}
                 onValueChange={(v) => setForm((f) => ({ ...f, subjectId: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="subject">
                   <SelectValue placeholder="Select a subject" />
                 </SelectTrigger>
                 <SelectContent>
@@ -451,19 +451,19 @@ export default function TimetablePage() {
                 </SelectContent>
               </Select>
               {conflictWarning && (
-                <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400">
+                <p className="rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2 text-sm text-destructive-ink">
                   ⚠️ {conflictWarning}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label>Day of Week</Label>
+              <Label htmlFor="day-of-week">Day of Week</Label>
               <Select
                 value={form.dayOfWeek}
                 onValueChange={(v) => setForm((f) => ({ ...f, dayOfWeek: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="day-of-week">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -537,7 +537,7 @@ export default function TimetablePage() {
 
           {autoGenConfirmed ? (
             <div className="space-y-3">
-              <p className="text-sm text-green-600">
+              <p className="text-sm text-success-ink">
                 ✅ Timetable saved and published! ({autoGenConfirmed.slotCount} slots) Students and
                 teachers can now see it.
               </p>
@@ -547,7 +547,7 @@ export default function TimetablePage() {
             </div>
           ) : autoGenResult ? (
             <div className="space-y-3">
-              <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">
+              <p className="text-sm font-medium text-warning-ink">
                 📋 Preview — this timetable has NOT been saved yet.
               </p>
               <p className="text-sm text-muted-foreground">
@@ -558,9 +558,9 @@ export default function TimetablePage() {
               </p>
 
               {autoGenResult.warnings.length > 0 && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 dark:border-red-900 dark:bg-red-950">
-                  <p className="text-xs font-medium text-red-800 dark:text-red-400">Teachers needed:</p>
-                  <ul className="list-disc space-y-1 pl-4 text-sm text-red-700 dark:text-red-400">
+                <div className="rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2">
+                  <p className="text-xs font-medium text-destructive-ink">Teachers needed:</p>
+                  <ul className="list-disc space-y-1 pl-4 text-sm text-destructive-ink">
                     {autoGenResult.warnings.map((w, i) => (
                       <li key={i}>{w}</li>
                     ))}
@@ -604,7 +604,7 @@ export default function TimetablePage() {
                             <TableCell className="py-1 text-xs">{s.subject}</TableCell>
                             <TableCell className="py-1 text-xs">
                               {s.teacher === 'Not Assigned' ? (
-                                <Badge variant="destructive" className="text-[10px]">
+                                <Badge variant="destructive" className="text-xs">
                                   Not Assigned
                                 </Badge>
                               ) : (
@@ -655,7 +655,7 @@ export default function TimetablePage() {
                 <li>✓ Check for teacher conflicts</li>
                 <li>✓ Replace existing timetable for this class</li>
               </ul>
-              <p className="rounded-md border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950 dark:text-yellow-400">
+              <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-ink">
                 Warning: This will clear existing slots for this class.
               </p>
               {autoGenError && (

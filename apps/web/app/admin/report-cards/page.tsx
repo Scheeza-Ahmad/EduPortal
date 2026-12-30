@@ -144,11 +144,11 @@ export default function ReportCardsPage() {
       <h1 className="text-xl font-semibold">Report Cards</h1>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+        <CardContent className="flex flex-wrap items-end gap-4 pt-5">
           <div className="space-y-2">
             <p className="text-sm font-medium">Class</p>
             <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger aria-label="Class" className="w-[200px]">
                 <SelectValue placeholder="Select a class" />
               </SelectTrigger>
               <SelectContent>
@@ -164,7 +164,7 @@ export default function ReportCardsPage() {
           <div className="space-y-2">
             <p className="text-sm font-medium">Student</p>
             <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
-              <SelectTrigger className="w-[240px]">
+              <SelectTrigger aria-label="Student" className="w-[240px]">
                 <SelectValue
                   placeholder={loadingStudents ? 'Loading...' : 'Select a student'}
                 />

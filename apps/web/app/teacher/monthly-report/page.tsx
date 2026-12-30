@@ -121,8 +121,8 @@ export default function TeacherMonthlyReportPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Monthly Report — {monthYearLabel(monthYear)}</h1>
         <div className="space-y-2">
-          <Label>Month</Label>
-          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Label htmlFor="month">Month</Label>
+          <Input id="month" type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 
@@ -132,7 +132,7 @@ export default function TeacherMonthlyReportPage() {
         <>
           {stats && (
             <Card>
-              <CardContent className="grid grid-cols-3 gap-4 pt-6">
+              <CardContent className="grid grid-cols-3 gap-4 pt-5">
                 <div>
                   <div className="text-xs text-muted-foreground">Activities Created</div>
                   <div className="text-xl font-bold">{stats.activitiesCount}</div>
@@ -150,11 +150,11 @@ export default function TeacherMonthlyReportPage() {
           )}
 
           {report && report.status === 'approved' && (
-            <Card className="border-green-300 bg-green-50">
-              <CardContent className="pt-6">
-                <Badge className="bg-green-600 hover:bg-green-600">Approved</Badge>
+            <Card className="border-success/40 bg-success-soft">
+              <CardContent className="pt-5">
+                <Badge className="bg-success text-success-foreground">Approved</Badge>
                 {report.adminComment && (
-                  <p className="mt-2 text-sm text-green-800">Admin comment: {report.adminComment}</p>
+                  <p className="mt-2 text-sm text-success-ink">Admin comment: {report.adminComment}</p>
                 )}
               </CardContent>
             </Card>
@@ -162,7 +162,7 @@ export default function TeacherMonthlyReportPage() {
 
           {report && ['submitted', 'reviewed', 'forwarded', 'rejected'].includes(report.status) && (
             <Card>
-              <CardContent className="pt-6 text-sm">
+              <CardContent className="pt-5 text-sm">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Status:</span>
                   <Badge variant="outline">{report.status}</Badge>
@@ -184,8 +184,9 @@ export default function TeacherMonthlyReportPage() {
             <CardContent>
               <form onSubmit={handleSaveDraft} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Student Performance Summary</Label>
+                  <Label htmlFor="student-performance-summary">Student Performance Summary</Label>
                   <Textarea
+                    id="student-performance-summary"
                     rows={3}
                     disabled={Boolean(isLocked)}
                     placeholder="Overall class performance this month..."
@@ -194,8 +195,9 @@ export default function TeacherMonthlyReportPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Challenges Faced</Label>
+                  <Label htmlFor="challenges-faced">Challenges Faced</Label>
                   <Textarea
+                    id="challenges-faced"
                     rows={3}
                     disabled={Boolean(isLocked)}
                     placeholder="Any difficulties encountered..."
@@ -204,8 +206,9 @@ export default function TeacherMonthlyReportPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Plans for Next Month</Label>
+                  <Label htmlFor="plans-for-next-month">Plans for Next Month</Label>
                   <Textarea
+                    id="plans-for-next-month"
                     rows={3}
                     disabled={Boolean(isLocked)}
                     placeholder="Topics to cover, events planned..."
@@ -214,7 +217,7 @@ export default function TeacherMonthlyReportPage() {
                   />
                 </div>
 
-                {successMsg && <p className="text-sm text-green-700">{successMsg}</p>}
+                {successMsg && <p className="text-sm text-success-ink">{successMsg}</p>}
                 {error && (
                   <p className="text-sm text-destructive" role="alert">
                     {error}

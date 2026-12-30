@@ -31,28 +31,28 @@ const STATUS_ORDER: Status[] = ['present', 'absent', 'late', 'leave', 'half_day'
 const STATUS_STYLE: Record<Status, { label: string; solid: string; outline: string }> = {
   present: {
     label: 'Present',
-    solid: 'bg-green-600 hover:bg-green-700 text-white border-green-600',
-    outline: 'border-green-600 text-green-700 hover:bg-green-50 dark:text-green-400',
+    solid: 'border-success bg-success text-success-foreground hover:bg-success/90 hover:text-success-foreground',
+    outline: 'border-success/50 text-success-ink hover:bg-success-soft hover:text-success-ink',
   },
   absent: {
     label: 'Absent',
-    solid: 'bg-red-600 hover:bg-red-700 text-white border-red-600',
-    outline: 'border-red-600 text-red-700 hover:bg-red-50 dark:text-red-400',
+    solid: 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground',
+    outline: 'border-destructive/50 text-destructive-ink hover:bg-destructive-soft hover:text-destructive-ink',
   },
   late: {
     label: 'Late',
-    solid: 'bg-orange-600 hover:bg-orange-700 text-white border-orange-600',
-    outline: 'border-orange-600 text-orange-700 hover:bg-orange-50 dark:text-orange-400',
+    solid: 'border-warning bg-warning text-warning-foreground hover:bg-warning/90 hover:text-warning-foreground',
+    outline: 'border-warning/50 text-warning-ink hover:bg-warning-soft hover:text-warning-ink',
   },
   leave: {
     label: 'Leave',
-    solid: 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600',
-    outline: 'border-blue-600 text-blue-700 hover:bg-blue-50 dark:text-blue-400',
+    solid: 'border-info bg-info text-info-foreground hover:bg-info/90 hover:text-info-foreground',
+    outline: 'border-info/50 text-info-ink hover:bg-info-soft hover:text-info-ink',
   },
   half_day: {
     label: 'Half Day',
-    solid: 'bg-purple-600 hover:bg-purple-700 text-white border-purple-600',
-    outline: 'border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-400',
+    solid: 'border-plum bg-plum text-plum-foreground hover:bg-plum/90 hover:text-plum-foreground',
+    outline: 'border-plum/50 text-plum-ink hover:bg-plum-soft hover:text-plum-ink',
   },
 };
 
@@ -175,11 +175,11 @@ export default function AttendancePage() {
       <h1 className="text-xl font-semibold">Attendance</h1>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+        <CardContent className="flex flex-wrap items-end gap-4 pt-5">
           <div className="space-y-2">
             <p className="text-sm font-medium">Subject</p>
             <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
-              <SelectTrigger className="w-[220px]">
+              <SelectTrigger aria-label="Subject" className="w-[220px]">
                 <SelectValue placeholder="Select a subject" />
               </SelectTrigger>
               <SelectContent>
@@ -195,7 +195,7 @@ export default function AttendancePage() {
 
           <div className="space-y-2">
             <p className="text-sm font-medium">Date</p>
-            <Input type="date" value={date} max={pktTodayKey()} onChange={(e) => setDate(e.target.value)} />
+            <Input aria-label="Date" type="date" value={date} max={pktTodayKey()} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <Button variant="outline" onClick={markAllPresent} disabled={roster.length === 0}>
@@ -213,7 +213,7 @@ export default function AttendancePage() {
         </CardHeader>
         <CardContent>
           {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
-          {saveMessage && <p className="mb-3 text-sm text-green-600">{saveMessage}</p>}
+          {saveMessage && <p className="mb-3 text-sm text-success-ink">{saveMessage}</p>}
 
           {loadingRoster ? (
             <p className="text-sm text-muted-foreground">Loading roster...</p>

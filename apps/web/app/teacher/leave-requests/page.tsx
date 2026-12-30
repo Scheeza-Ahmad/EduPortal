@@ -37,9 +37,9 @@ interface LeaveRequestRow {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
+  pending: 'bg-warning-soft text-warning-ink',
+  approved: 'bg-success-soft text-success-ink',
+  rejected: 'bg-destructive-soft text-destructive-ink',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -111,7 +111,7 @@ export default function TeacherLeaveRequestsPage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : requests.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No leave requests from your students.
           </CardContent>
         </Card>
@@ -187,8 +187,8 @@ export default function TeacherLeaveRequestsPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Review Note</Label>
-                <Textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
+                <Label htmlFor="review-note">Review Note</Label>
+                <Textarea id="review-note" value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
               </div>
               {reviewError && (
                 <p className="text-sm text-destructive" role="alert">

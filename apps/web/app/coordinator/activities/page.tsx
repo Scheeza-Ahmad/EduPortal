@@ -253,9 +253,9 @@ export default function CoordinatorActivitiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Activities</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={openReuseDialog}>
             Reuse from Previous
           </Button>
@@ -364,13 +364,13 @@ export default function CoordinatorActivitiesPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Subject</Label>
+                <Label htmlFor="subject">Subject</Label>
                 <Select
                   value={form.subjectId}
                   onValueChange={(v) => setForm((f) => ({ ...f, subjectId: v }))}
                   disabled={Boolean(editingActivity)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="subject">
                     <SelectValue placeholder="Select a subject" />
                   </SelectTrigger>
                   <SelectContent>
@@ -394,12 +394,12 @@ export default function CoordinatorActivitiesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Type</Label>
+                <Label htmlFor="type">Type</Label>
                 <Select
                   value={form.type}
                   onValueChange={(v) => setForm((f) => ({ ...f, type: v as ActivityType }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

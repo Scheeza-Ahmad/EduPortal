@@ -42,9 +42,9 @@ interface LeaveRequestRow {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
+  pending: 'bg-warning-soft text-warning-ink',
+  approved: 'bg-success-soft text-success-ink',
+  rejected: 'bg-destructive-soft text-destructive-ink',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -121,9 +121,9 @@ export default function AdminLeaveRequestsPage() {
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-2">
-          <Label>Status</Label>
+          <Label htmlFor="status">Status</Label>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger id="status" className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -135,12 +135,12 @@ export default function AdminLeaveRequestsPage() {
           </Select>
         </div>
         <div className="space-y-2">
-          <Label>From</Label>
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Label htmlFor="from">From</Label>
+          <Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </div>
         <div className="space-y-2">
-          <Label>To</Label>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Label htmlFor="to">To</Label>
+          <Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
       </div>
 
@@ -150,7 +150,7 @@ export default function AdminLeaveRequestsPage() {
         <ErrorState message={error} onRetry={loadRequests} />
       ) : requests.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No leave requests found.
           </CardContent>
         </Card>
@@ -219,8 +219,8 @@ export default function AdminLeaveRequestsPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Review Note</Label>
-                <Textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
+                <Label htmlFor="review-note">Review Note</Label>
+                <Textarea id="review-note" value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
               </div>
               {reviewError && (
                 <p className="text-sm text-destructive" role="alert">

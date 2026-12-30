@@ -88,7 +88,7 @@ export default function CoordinatorTeacherDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{data.teacher.name}</h1>
         <Button variant="outline" disabled={reminding || reminded} onClick={handleRemind}>
           {reminded ? 'Reminder Sent' : reminding ? 'Sending...' : 'Send Reminder'}
@@ -96,7 +96,7 @@ export default function CoordinatorTeacherDetailPage() {
       </div>
 
       <Card>
-        <CardContent className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">
+        <CardContent className="grid grid-cols-2 gap-4 pt-5 sm:grid-cols-4">
           <div>
             <div className="text-xs text-muted-foreground">Email</div>
             <div className="text-sm font-medium">{data.teacher.email}</div>

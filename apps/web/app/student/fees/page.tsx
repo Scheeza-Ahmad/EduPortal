@@ -35,10 +35,10 @@ interface StudentInfo {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  paid: 'bg-green-100 text-green-800 hover:bg-green-100',
-  partial: 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100',
-  overdue: 'bg-red-100 text-red-800 hover:bg-red-100',
-  unpaid: 'bg-gray-100 text-gray-700 hover:bg-gray-100',
+  paid: 'bg-success-soft text-success-ink',
+  partial: 'bg-warning-soft text-warning-ink',
+  overdue: 'bg-destructive-soft text-destructive-ink',
+  unpaid: 'bg-muted text-muted-foreground',
 };
 
 function money(n: number): string {
@@ -117,7 +117,7 @@ export default function StudentFeesPage() {
 
       {fees.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No fee records yet.
           </CardContent>
         </Card>

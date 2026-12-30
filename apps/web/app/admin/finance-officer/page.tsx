@@ -130,7 +130,7 @@ export default function FinanceOfficerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Finance Officer</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -203,7 +203,7 @@ export default function FinanceOfficerPage() {
           )}
 
           {createSuccess && (
-            <div className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800">
+            <div className="rounded-md border border-success/40 bg-success-soft px-4 py-2 text-sm text-success-ink">
               {createSuccess}
             </div>
           )}
@@ -216,16 +216,18 @@ export default function FinanceOfficerPage() {
               <CardContent>
                 <form onSubmit={handleCreate} className="max-w-md space-y-4">
                   <div className="space-y-2">
-                    <Label>Name</Label>
+                    <Label htmlFor="name">Name</Label>
                     <Input
+                      id="name"
                       required
                       value={createForm.name}
                       onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Email</Label>
+                    <Label htmlFor="email">Email</Label>
                     <Input
+                      id="email"
                       type="email"
                       required
                       value={createForm.email}
@@ -233,8 +235,9 @@ export default function FinanceOfficerPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Password</Label>
+                    <Label htmlFor="password">Password</Label>
                     <Input
+                      id="password"
                       type="password"
                       required
                       minLength={8}
@@ -271,16 +274,18 @@ export default function FinanceOfficerPage() {
           </DialogHeader>
           <form onSubmit={handleEditSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label>Name</Label>
+              <Label htmlFor="name-2">Name</Label>
               <Input
+                id="name-2"
                 required
                 value={editForm.name}
                 onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Email</Label>
+              <Label htmlFor="email-2">Email</Label>
               <Input
+                id="email-2"
                 type="email"
                 required
                 value={editForm.email}
@@ -288,8 +293,9 @@ export default function FinanceOfficerPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>New Password (optional)</Label>
+              <Label htmlFor="new-password">New Password (optional)</Label>
               <Input
+                id="new-password"
                 type="password"
                 minLength={8}
                 placeholder="Leave blank to keep current password"

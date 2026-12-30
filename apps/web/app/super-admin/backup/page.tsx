@@ -95,7 +95,7 @@ export default function BackupPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Backup</h1>
         <Button onClick={handleTriggerBackup} disabled={triggering}>
           {triggering ? 'Backing up...' : 'Back up now'}
@@ -103,7 +103,7 @@ export default function BackupPage() {
       </div>
 
       {message && (
-        <p className="text-sm text-green-600">
+        <p className="text-sm text-success-ink">
           {message}{' '}
           {lastBackup && (
             <a href={lastBackup.downloadUrl} className="underline">

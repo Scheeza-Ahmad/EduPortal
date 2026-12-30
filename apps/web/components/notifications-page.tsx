@@ -131,7 +131,7 @@ export function NotificationsPage() {
         </div>
       ) : notifications.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">No notifications yet.</CardContent>
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">No notifications yet.</CardContent>
         </Card>
       ) : (
         <div className="space-y-2">

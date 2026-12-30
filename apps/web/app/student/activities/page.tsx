@@ -163,7 +163,7 @@ export default function StudentActivitiesPage() {
           <CardTitle className="text-base">All Activities</CardTitle>
           <div className="ml-auto flex flex-wrap gap-2">
             <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger aria-label="Subject" className="w-[180px]">
                 <SelectValue placeholder="Subject" />
               </SelectTrigger>
               <SelectContent>
@@ -176,7 +176,7 @@ export default function StudentActivitiesPage() {
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as 'all' | Status)}>
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger aria-label="Status" className="w-[150px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>

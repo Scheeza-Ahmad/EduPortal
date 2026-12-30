@@ -46,7 +46,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 function WingRadio({ value, onChange }: { value: Wing | ''; onChange: (v: Wing) => void }) {
   return (
-    <div className="flex gap-6">
+    <div role="radiogroup" aria-label="Wing" className="flex flex-wrap gap-x-6 gap-y-2">
       {(['junior', 'senior'] as Wing[]).map((w) => (
         <label key={w} className="flex items-center gap-2 text-sm">
           <input type="radio" name="wing" checked={value === w} onChange={() => onChange(w)} />
@@ -218,13 +218,13 @@ export default function CoordinatorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Coordinators</h1>
         <Button onClick={() => openDialog()}>+ Add Coordinator</Button>
       </div>
 
       {successMsg && (
-        <div className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800">
+        <div className="rounded-md border border-success/40 bg-success-soft px-4 py-2 text-sm text-success-ink">
           {successMsg}
         </div>
       )}
@@ -254,9 +254,9 @@ export default function CoordinatorsPage() {
             <TabsContent value="promote" className="pt-4">
               <form onSubmit={handlePromote} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Teacher</Label>
+                  <Label htmlFor="teacher">Teacher</Label>
                   <Select value={promoteUserId} onValueChange={setPromoteUserId}>
-                    <SelectTrigger>
+                    <SelectTrigger id="teacher">
                       <SelectValue placeholder="Select a teacher" />
                     </SelectTrigger>
                     <SelectContent>
@@ -272,7 +272,7 @@ export default function CoordinatorsPage() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label>Wing</Label>
+                  <p className="text-sm font-medium">Wing</p>
                   <WingRadio value={promoteWing} onChange={setPromoteWing} />
                 </div>
                 {promoteError && (
@@ -291,16 +291,18 @@ export default function CoordinatorsPage() {
             <TabsContent value="create" className="pt-4">
               <form onSubmit={handleCreate} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Name</Label>
+                  <Label htmlFor="name">Name</Label>
                   <Input
+                    id="name"
                     required
                     value={createForm.name}
                     onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Email</Label>
+                  <Label htmlFor="email">Email</Label>
                   <Input
+                    id="email"
                     type="email"
                     required
                     value={createForm.email}
@@ -308,8 +310,9 @@ export default function CoordinatorsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Password</Label>
+                  <Label htmlFor="password">Password</Label>
                   <Input
+                    id="password"
                     type="password"
                     required
                     minLength={8}
@@ -318,7 +321,7 @@ export default function CoordinatorsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Wing</Label>
+                  <p className="text-sm font-medium">Wing</p>
                   <WingRadio value={createWing} onChange={setCreateWing} />
                 </div>
                 {createError && (

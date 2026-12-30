@@ -172,11 +172,11 @@ export default function AnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Announcements</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={classFilter} onValueChange={setClassFilter}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger aria-label="Class" className="w-[200px]">
               <SelectValue placeholder="Filter by class" />
             </SelectTrigger>
             <SelectContent>
@@ -198,7 +198,7 @@ export default function AnnouncementsPage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : announcements.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No announcements yet.
           </CardContent>
         </Card>
@@ -264,12 +264,12 @@ export default function AnnouncementsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Audience</Label>
+              <Label htmlFor="audience">Audience</Label>
               <Select
                 value={form.audience}
                 onValueChange={(v) => setForm((f) => ({ ...f, audience: v as Audience }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="audience">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -284,9 +284,9 @@ export default function AnnouncementsPage() {
 
             {form.audience === 'specific_class' && (
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label htmlFor="class">Class</Label>
                 <Select value={form.classId} onValueChange={(v) => setForm((f) => ({ ...f, classId: v }))}>
-                  <SelectTrigger>
+                  <SelectTrigger id="class">
                     <SelectValue placeholder="Select a class" />
                   </SelectTrigger>
                   <SelectContent>

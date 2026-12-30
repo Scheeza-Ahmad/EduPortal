@@ -136,8 +136,9 @@ function SettingsTab() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Session Start Month (1-12)</Label>
+              <Label htmlFor="session-start-month">Session Start Month (1-12)</Label>
               <Input
+                id="session-start-month"
                 type="number"
                 min={1}
                 max={12}
@@ -146,8 +147,9 @@ function SettingsTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Terms Per Year</Label>
+              <Label htmlFor="terms-per-year">Terms Per Year</Label>
               <Input
+                id="terms-per-year"
                 type="number"
                 min={1}
                 value={form.termsPerYear}
@@ -156,38 +158,42 @@ function SettingsTab() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Invoice Prefix</Label>
+            <Label htmlFor="invoice-prefix">Invoice Prefix</Label>
             <Input
+              id="invoice-prefix"
               value={form.invoicePrefix}
               onChange={(e) => setForm((f) => ({ ...f, invoicePrefix: e.target.value }))}
             />
           </div>
           <div className="space-y-2">
-            <Label>Principal Name</Label>
+            <Label htmlFor="principal-name">Principal Name</Label>
             <Input
+              id="principal-name"
               value={form.principalName}
               onChange={(e) => setForm((f) => ({ ...f, principalName: e.target.value }))}
             />
           </div>
           <div className="space-y-2">
-            <Label>Address</Label>
+            <Label htmlFor="address">Address</Label>
             <Input
+              id="address"
               value={form.address}
               onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
             />
           </div>
           <div className="space-y-2">
-            <Label>Phone</Label>
-            <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+            <Label htmlFor="phone">Phone</Label>
+            <Input id="phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
           </div>
           <div className="space-y-2">
-            <Label>Invoice Footer Text</Label>
+            <Label htmlFor="invoice-footer-text">Invoice Footer Text</Label>
             <Textarea
+              id="invoice-footer-text"
               value={form.invoiceFooterText}
               onChange={(e) => setForm((f) => ({ ...f, invoiceFooterText: e.target.value }))}
             />
           </div>
-          {success && <p className="text-sm text-green-700">Settings saved.</p>}
+          {success && <p className="text-sm text-success-ink">Settings saved.</p>}
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
@@ -256,8 +262,9 @@ function LateFeeTab() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Grace Period (days)</Label>
+              <Label htmlFor="grace-period">Grace Period (days)</Label>
               <Input
+                id="grace-period"
                 type="number"
                 min={0}
                 value={form.gracePeriodDays}
@@ -265,8 +272,9 @@ function LateFeeTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Fine Per Period (PKR)</Label>
+              <Label htmlFor="fine-per-period">Fine Per Period (PKR)</Label>
               <Input
+                id="fine-per-period"
                 type="number"
                 min={0}
                 value={form.finePerPeriod}
@@ -274,8 +282,9 @@ function LateFeeTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Period Length (days)</Label>
+              <Label htmlFor="period-length">Period Length (days)</Label>
               <Input
+                id="period-length"
                 type="number"
                 min={1}
                 value={form.periodDays}
@@ -287,7 +296,7 @@ function LateFeeTab() {
             After the grace period, a fine of PKR {form.finePerPeriod || 0} is charged for every{' '}
             {form.periodDays || 0}-day period the payment is late.
           </p>
-          {success && <p className="text-sm text-green-700">Rule saved.</p>}
+          {success && <p className="text-sm text-success-ink">Rule saved.</p>}
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 type BadgeType = 'perfect_week' | 'top_of_class' | 'streak_7' | 'streak_30' | 'full_marks';
@@ -91,19 +90,19 @@ export default function StudentBadgesPage() {
 
       <div className="grid grid-cols-3 gap-4">
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Total Earned</div>
             <div className="mt-1 text-2xl font-bold">{badges.length}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Rarest</div>
             <div className="mt-1 text-lg font-semibold">{rarest ? BADGE_INFO[rarest].label : '—'}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <div className="text-xs text-muted-foreground">Latest</div>
             <div className="mt-1 text-lg font-semibold">{latest ? BADGE_INFO[latest.type].label : '—'}</div>
           </CardContent>
@@ -123,7 +122,7 @@ export default function StudentBadgesPage() {
               return (
                 <Card key={type}>
                   <CardHeader className="items-center pb-2 text-center">
-                    <span className="text-4xl">{info.emoji}</span>
+                    <span className="text-3xl">{info.emoji}</span>
                     <CardTitle className="text-base">{info.label}</CardTitle>
                   </CardHeader>
                   <CardContent className="text-center">
@@ -150,9 +149,9 @@ export default function StudentBadgesPage() {
               const info = BADGE_INFO[type];
               const progressText = progress ? progressFor(type, progress) : null;
               return (
-                <Card key={type} className={cn('opacity-60 grayscale')}>
+                <Card key={type} className="border-dashed bg-transparent">
                   <CardHeader className="items-center pb-2 text-center">
-                    <span className="text-4xl">🔒</span>
+                    <span className="text-3xl grayscale" aria-hidden="true">🔒</span>
                     <CardTitle className="text-base">{info.label}</CardTitle>
                   </CardHeader>
                   <CardContent className="text-center">

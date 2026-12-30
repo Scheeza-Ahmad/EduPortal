@@ -85,13 +85,14 @@ export function FeaturesEditor({ values, readOnly, onToggle }: FeaturesEditorPro
                       <span
                         className={cn(
                           'shrink-0 text-sm font-medium',
-                          enabled ? 'text-green-600' : 'text-muted-foreground'
+                          enabled ? 'text-success-ink' : 'text-muted-foreground'
                         )}
                       >
-                        {enabled ? '✅ Enabled' : '❌ Disabled'}
+                        {enabled ? 'Enabled' : 'Disabled'}
                       </span>
                     ) : (
                       <Switch
+                        aria-label={f.label}
                         checked={enabled}
                         disabled={savingKey === f.key}
                         onCheckedChange={(checked) => handleToggle(f.key, checked)}

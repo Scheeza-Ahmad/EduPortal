@@ -31,10 +31,10 @@ interface Teacher {
 function StatusPill({ status }: { status: 'active' | 'low' | 'inactive' }) {
   const style =
     status === 'active'
-      ? 'bg-green-100 text-green-800'
+      ? 'bg-success-soft text-success-ink'
       : status === 'low'
-        ? 'bg-yellow-100 text-yellow-800'
-        : 'bg-red-100 text-red-800';
+        ? 'bg-warning-soft text-warning-ink'
+        : 'bg-destructive-soft text-destructive-ink';
   return <Badge variant="outline" className={style}>{status.toUpperCase()}</Badge>;
 }
 
@@ -85,9 +85,9 @@ export default function CoordinatorTeachersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">Wing Teachers</h1>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label="Activity status" className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -98,7 +98,7 @@ export default function CoordinatorTeachersPage() {
             </SelectContent>
           </Select>
           <Select value={reportFilter} onValueChange={setReportFilter}>
-            <SelectTrigger className="w-44">
+            <SelectTrigger aria-label="Report status" className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -117,7 +117,7 @@ export default function CoordinatorTeachersPage() {
 
       {filtered.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No teachers match these filters.
           </CardContent>
         </Card>

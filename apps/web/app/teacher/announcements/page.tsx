@@ -185,7 +185,7 @@ export default function TeacherAnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Announcements</h1>
         <Button onClick={openAddDialog} disabled={classes.length === 0}>
           Add Announcement
@@ -198,7 +198,7 @@ export default function TeacherAnnouncementsPage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : announcements.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No announcements for your classes yet.
           </CardContent>
         </Card>
@@ -248,7 +248,7 @@ export default function TeacherAnnouncementsPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label>Class</Label>
+              <Label htmlFor="class">Class</Label>
               <Select
                 value={form.classId}
                 onValueChange={(v) =>
@@ -260,7 +260,7 @@ export default function TeacherAnnouncementsPage() {
                   }))
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="class">
                   <SelectValue placeholder="Select a class" />
                 </SelectTrigger>
                 <SelectContent>
@@ -276,12 +276,12 @@ export default function TeacherAnnouncementsPage() {
 
             {form.classId && (
               <div className="space-y-2">
-                <Label>Audience</Label>
+                <Label htmlFor="audience">Audience</Label>
                 <Select
                   value={form.audience}
                   onValueChange={(v) => setForm((f) => ({ ...f, audience: v as Audience }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="audience">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -297,9 +297,9 @@ export default function TeacherAnnouncementsPage() {
 
             {form.audience === 'my_subject_students' && (
               <div className="space-y-2">
-                <Label>Subject</Label>
+                <Label htmlFor="subject">Subject</Label>
                 <Select value={form.subjectId} onValueChange={(v) => setForm((f) => ({ ...f, subjectId: v }))}>
-                  <SelectTrigger>
+                  <SelectTrigger id="subject">
                     <SelectValue placeholder="Select a subject" />
                   </SelectTrigger>
                   <SelectContent>

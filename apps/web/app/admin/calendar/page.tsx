@@ -128,11 +128,11 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Academic Calendar</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as 'all' | CalendarType)}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger aria-label="Type" className="w-[160px]">
               <SelectValue placeholder="Filter by type" />
             </SelectTrigger>
             <SelectContent>
@@ -220,12 +220,12 @@ export default function CalendarPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Type</Label>
+              <Label htmlFor="type">Type</Label>
               <Select
                 value={form.type}
                 onValueChange={(v) => setForm((f) => ({ ...f, type: v as CalendarType }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

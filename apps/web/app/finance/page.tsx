@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { StatCard } from '@/components/shared/StatCard';
 
 // Fix 7 — recharts kept out of the initial bundle; loaded client-side only
 // when this dashboard is actually visited.
@@ -126,8 +127,8 @@ export default function FinanceDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Finance Dashboard</h1>
         <div className="space-y-2">
-          <Label>Month/Year</Label>
-          <Input type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
+          <Label htmlFor="month-year">Month/Year</Label>
+          <Input id="month-year" type="month" required value={monthYear} onChange={(e) => setMonthYear(e.target.value)} placeholder="2026-09" />
         </div>
       </div>
 
@@ -141,18 +142,12 @@ export default function FinanceDashboardPage() {
         <>
           {/* Row 1 — KPI Cards */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-            <KpiCard icon="💰" label="Total Due" value={money(stats.totalDue)} bg="#3b82f6" />
-            <KpiCard icon="✅" label="Collected" value={money(stats.totalCollected)} bg="#22c55e" />
-            <KpiCard icon="⏳" label="Pending" value={money(stats.totalPending)} bg="#f97316" />
-            <KpiCard
-              icon="📊"
-              label="Collection Rate"
-              value={`${stats.collectionRate.toFixed(1)}%`}
-              bg="#8b5cf6"
-              big
-            />
-            <KpiCard icon="⚠️" label="Overdue Students" value={String(stats.overdueCount)} bg="#ef4444" />
-            <KpiCard icon="🕐" label="Late Fines" value={money(stats.totalLateFine)} bg="#eab308" />
+            <StatCard label="Total Due" value={money(stats.totalDue)} />
+            <StatCard label="Collected" value={money(stats.totalCollected)} tone="good" />
+            <StatCard label="Pending" value={money(stats.totalPending)} tone="due" />
+            <StatCard label="Collection Rate" value={`${stats.collectionRate.toFixed(1)}%`} />
+            <StatCard label="Overdue Students" value={String(stats.overdueCount)} tone="bad" />
+            <StatCard label="Late Fines" value={money(stats.totalLateFine)} />
           </div>
 
           {/* Row 2 — Trend + Donut */}
@@ -229,7 +224,7 @@ export default function FinanceDashboardPage() {
                               paddingAngle={2}
                             >
                               {donutData.map((entry) => (
-                                <Cell key={entry.name} fill={DONUT_COLORS[entry.name]} />
+                                <Cell key={entry.name} aria-label={`${entry.name}: ${entry.value}`} fill={DONUT_COLORS[entry.name]} />
                               ))}
                             </Pie>
                             <Tooltip />
@@ -323,8 +318,8 @@ export default function FinanceDashboardPage() {
           {/* Row 4 — Overdue + Recent Payments */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader className="bg-red-50">
-                <CardTitle className="text-base text-red-700">⚠️ Overdue Students</CardTitle>
+              <CardHeader className="bg-destructive-soft">
+                <CardTitle className="text-base text-destructive-ink">Overdue Students</CardTitle>
               </CardHeader>
               <CardContent className="pt-4">
                 {overdue.length === 0 ? (
@@ -344,14 +339,14 @@ export default function FinanceDashboardPage() {
                         {overdue.map((s, i) => (
                           <tr
                             key={i}
-                            className={`border-b last:border-0 ${s.daysOverdue > 30 ? 'bg-red-50' : ''}`}
+                            className={`border-b last:border-0 ${s.daysOverdue > 30 ? 'bg-destructive-soft' : ''}`}
                           >
                             <td className="py-1.5 pr-2 font-medium">{s.studentName}</td>
                             <td className="py-1.5 pr-2 text-muted-foreground">
                               {s.className != null ? `Class ${s.className}${s.section ? ` - ${s.section}` : ''}` : '—'}
                             </td>
                             <td className="py-1.5 pr-2">{money(s.totalDue - s.paidAmount)}</td>
-                            <td className={`py-1.5 pr-2 ${s.daysOverdue > 30 ? 'font-semibold text-red-700' : ''}`}>
+                            <td className={`py-1.5 pr-2 ${s.daysOverdue > 30 ? 'font-semibold text-destructive-ink' : ''}`}>
                               {s.daysOverdue}d
                             </td>
                           </tr>
@@ -364,8 +359,8 @@ export default function FinanceDashboardPage() {
             </Card>
 
             <Card>
-              <CardHeader className="bg-green-50">
-                <CardTitle className="text-base text-green-700">✅ Recent Payments</CardTitle>
+              <CardHeader className="bg-success-soft">
+                <CardTitle className="text-base text-success-ink">Recent Payments</CardTitle>
               </CardHeader>
               <CardContent className="pt-4">
                 {recentPayments.length === 0 ? (
@@ -385,7 +380,7 @@ export default function FinanceDashboardPage() {
                         {recentPayments.map((p, i) => (
                           <tr key={i} className="border-b last:border-0">
                             <td className="py-1.5 pr-2 font-medium">{p.studentName}</td>
-                            <td className="py-1.5 pr-2 font-medium text-green-700">{money(p.amount)}</td>
+                            <td className="py-1.5 pr-2 font-medium text-success-ink">{money(p.amount)}</td>
                             <td className="py-1.5 pr-2 text-muted-foreground">
                               {new Date(p.paymentDate).toLocaleDateString()}
                             </td>
@@ -401,30 +396,6 @@ export default function FinanceDashboardPage() {
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function KpiCard({
-  icon,
-  label,
-  value,
-  bg,
-  big,
-}: {
-  icon: string;
-  label: string;
-  value: string;
-  bg: string;
-  big?: boolean;
-}) {
-  return (
-    <div className="rounded-lg p-4 text-white shadow-sm" style={{ backgroundColor: bg }}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium opacity-90">{label}</span>
-        <span className="text-lg">{icon}</span>
-      </div>
-      <div className={big ? 'mt-2 text-3xl font-bold' : 'mt-2 text-lg font-semibold'}>{value}</div>
     </div>
   );
 }

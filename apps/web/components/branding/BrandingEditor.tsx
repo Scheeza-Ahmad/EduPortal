@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Image from 'next/image';
 import { AxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { FileUploadField } from '@/components/file-upload-field';
-import { darkenColor, defaultBranding } from '@/lib/BrandingContext';
+import { BRAND_FONTS, defaultBranding } from '@/lib/BrandingContext';
+import { darkenColor, isHexColor, textOn } from '@/lib/color';
 
 export interface BrandingFormData {
   portalName: string;
@@ -33,7 +34,12 @@ export const EMPTY_BRANDING_FORM: BrandingFormData = {
   fontFamily: defaultBranding.fontFamily,
 };
 
-const FONT_OPTIONS = ['Inter', 'Roboto', 'Poppins', 'Open Sans'];
+const FONT_OPTIONS = [defaultBranding.fontFamily, ...Object.keys(BRAND_FONTS)];
+
+/** The colour being typed may not be complete yet. */
+function validColor(hex: string): string {
+  return isHexColor(hex) ? hex : defaultBranding.primaryColor;
+}
 
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
@@ -49,17 +55,20 @@ function ColorField({
   value: string;
   onChange: (hex: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-2">
         <input
           type="color"
+          aria-label={`${label} picker`}
           value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#000000'}
           onChange={(e) => onChange(e.target.value)}
           className="h-10 w-10 cursor-pointer rounded border"
         />
         <Input
+          id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="#000000"
@@ -84,7 +93,8 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const effectiveSidebarColor = sidebarAuto ? darkenColor(form.primaryColor) : form.sidebarColor || darkenColor(form.primaryColor);
+  const autoSidebarColor = darkenColor(validColor(form.primaryColor));
+  const effectiveSidebarColor = sidebarAuto || !isHexColor(form.sidebarColor) ? autoSidebarColor : form.sidebarColor;
 
   async function handleSave() {
     setError(null);
@@ -144,7 +154,7 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
           </div>
 
           <div className="space-y-2">
-            <Label>Logo</Label>
+            <p className="text-sm font-medium">Logo</p>
             {form.logoUrl && (
               <Image
                 src={form.logoUrl}
@@ -188,7 +198,7 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
                 {!sidebarAuto && (
                   <ColorField
                     label="Sidebar Color"
-                    value={form.sidebarColor || darkenColor(form.primaryColor)}
+                    value={form.sidebarColor || autoSidebarColor}
                     onChange={(hex) => setForm((f) => ({ ...f, sidebarColor: hex }))}
                   />
                 )}
@@ -207,26 +217,32 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
               <div className="overflow-hidden rounded-lg border shadow-sm">
                 <div className="flex">
                   <div
-                    className="w-32 space-y-2 p-3 text-xs text-white"
-                    style={{ backgroundColor: effectiveSidebarColor }}
+                    className="w-32 space-y-2 p-3 text-xs"
+                    style={{ backgroundColor: effectiveSidebarColor, color: textOn(effectiveSidebarColor) }}
                   >
                     <p className="font-semibold">{form.portalName || 'Portal Name'}</p>
-                    <p className="rounded px-2 py-1" style={{ backgroundColor: form.primaryColor }}>
+                    <p className="-mr-3 rounded-l bg-background px-2 py-1 text-foreground">
                       Dashboard
                     </p>
-                    <p className="px-2 py-1 opacity-80">Students</p>
-                    <p className="px-2 py-1 opacity-80">Teachers</p>
+                    <p className="px-2 py-1">Students</p>
+                    <p className="px-2 py-1">Teachers</p>
                   </div>
                   <div className="flex-1 space-y-2 bg-background p-3">
                     <div
-                      className="rounded-md px-3 py-1.5 text-center text-xs font-medium text-white"
-                      style={{ backgroundColor: form.primaryColor }}
+                      className="rounded-md px-3 py-1.5 text-center text-xs font-medium"
+                      style={{
+                        backgroundColor: validColor(form.primaryColor),
+                        color: textOn(validColor(form.primaryColor)),
+                      }}
                     >
                       Primary Button
                     </div>
                     <div
-                      className="rounded-md px-3 py-1.5 text-center text-xs font-medium text-white"
-                      style={{ backgroundColor: form.accentColor }}
+                      className="rounded-md px-3 py-1.5 text-center text-xs font-medium"
+                      style={{
+                        backgroundColor: validColor(form.accentColor),
+                        color: textOn(validColor(form.accentColor)),
+                      }}
                     >
                       Accent Button
                     </div>
@@ -240,8 +256,8 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
         {/* TAB 3 — Advanced */}
         <TabsContent value="advanced" className="space-y-4 pt-4">
           <div className="space-y-2">
-            <Label>Font Family</Label>
-            <div className="grid grid-cols-2 gap-2">
+            <p className="text-sm font-medium">Font Family</p>
+            <div role="radiogroup" aria-label="Font Family" className="grid grid-cols-2 gap-2">
               {FONT_OPTIONS.map((font) => (
                 <label
                   key={font}
@@ -250,10 +266,10 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
                   <input
                     type="radio"
                     name="font-family"
-                    checked={form.fontFamily === font}
+                    checked={(form.fontFamily in BRAND_FONTS ? form.fontFamily : defaultBranding.fontFamily) === font}
                     onChange={() => setForm((f) => ({ ...f, fontFamily: font }))}
                   />
-                  <span style={{ fontFamily: `${font}, sans-serif` }}>{font} — Aa Bb Cc</span>
+                  <span style={{ fontFamily: `${BRAND_FONTS[font] ?? 'var(--font-sans)'}, sans-serif` }}>{font} — Aa Bb Cc</span>
                 </label>
               ))}
             </div>
@@ -270,7 +286,7 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
           {error}
         </p>
       )}
-      {saved && !error && <p className="text-sm text-green-600">Branding saved.</p>}
+      {saved && !error && <p className="text-sm text-success-ink">Branding saved.</p>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
         {onPreviewPortal && (

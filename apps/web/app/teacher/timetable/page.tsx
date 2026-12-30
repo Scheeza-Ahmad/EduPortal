@@ -68,7 +68,7 @@ export default function TeacherTimetablePage() {
         <p className="text-sm text-muted-foreground">Loading timetable...</p>
       ) : error ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 pt-6 text-center">
+          <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
             <p className="text-sm text-destructive">{error}</p>
             <Button variant="outline" size="sm" onClick={load}>
               Retry
@@ -77,7 +77,7 @@ export default function TeacherTimetablePage() {
         </Card>
       ) : slots.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No timetable slots assigned to you yet.
           </CardContent>
         </Card>

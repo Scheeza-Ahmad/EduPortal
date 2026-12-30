@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Noto_Nastaliq_Urdu } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { SWRConfig } from 'swr';
@@ -9,8 +9,35 @@ import { BrandingProvider } from '@/lib/BrandingContext';
 import { FeaturesProvider } from '@/lib/FeaturesContext';
 import { KeepAlive } from '@/components/keep-alive';
 
-const inter = Inter({ subsets: ['latin'] });
-const notoNastaliqUrdu = Noto_Nastaliq_Urdu({ subsets: ['arabic'], variable: '--font-urdu' });
+// The font files are in the project (app/fonts, from Google Fonts, Open Font
+// License), so a build never depends on a download.
+const publicSans = localFont({ src: './fonts/public-sans.woff2', weight: '100 900', variable: '--font-sans' });
+const bricolage = localFont({ src: './fonts/bricolage-grotesque.woff2', weight: '200 800', variable: '--font-display' });
+const notoNastaliqUrdu = localFont({
+  src: './fonts/noto-nastaliq-urdu.woff2',
+  weight: '400 700',
+  variable: '--font-urdu',
+  preload: false,
+  adjustFontFallback: false,
+});
+
+// Fonts a school can choose in its branding. Not preloaded: the browser
+// only downloads the one that is used.
+const roboto = localFont({ src: './fonts/roboto.woff2', weight: '100 900', variable: '--font-roboto', preload: false });
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins-400.woff2', weight: '400' },
+    { path: './fonts/poppins-500.woff2', weight: '500' },
+    { path: './fonts/poppins-600.woff2', weight: '600' },
+  ],
+  variable: '--font-poppins',
+  preload: false,
+});
+const openSans = localFont({ src: './fonts/open-sans.woff2', weight: '300 800', variable: '--font-open-sans', preload: false });
+
+const fontVariables = [publicSans, bricolage, notoNastaliqUrdu, roboto, poppins, openSans]
+  .map((font) => font.variable)
+  .join(' ');
 
 export const metadata: Metadata = {
   title: 'EduPortal',
@@ -23,8 +50,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.className} ${notoNastaliqUrdu.variable}`}>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <body>
         {/* Every SWR hook in the app shares this config. revalidateOnFocus
             is off — without it, every hook re-fetches the instant the
             browser tab regains focus, which reads as the whole page

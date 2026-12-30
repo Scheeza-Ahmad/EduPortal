@@ -82,7 +82,7 @@ export default function StudentGradesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Grades</h1>
         <Button size="sm" disabled={!gradeCard || downloading} onClick={handleDownload}>
           {downloading ? 'Preparing...' : 'Download Report Card'}
@@ -132,7 +132,7 @@ export default function StudentGradesPage() {
 
       {subjectGrades.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No graded activities yet.
           </CardContent>
         </Card>

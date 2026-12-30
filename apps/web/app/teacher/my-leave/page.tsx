@@ -35,9 +35,9 @@ interface TeacherLeaveRow {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
+  pending: 'bg-warning-soft text-warning-ink',
+  approved: 'bg-success-soft text-success-ink',
+  rejected: 'bg-destructive-soft text-destructive-ink',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -97,7 +97,7 @@ export default function MyLeavePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">My Leave Applications</h1>
         <Button onClick={openDialog}>+ Apply for Leave</Button>
       </div>
@@ -108,7 +108,7 @@ export default function MyLeavePage() {
         <p className="text-sm text-destructive">{error}</p>
       ) : leaves.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+          <CardContent className="pt-5 text-center text-sm text-muted-foreground">
             No leave applications yet.
           </CardContent>
         </Card>
