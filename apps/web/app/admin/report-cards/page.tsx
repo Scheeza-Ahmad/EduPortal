@@ -131,7 +131,7 @@ export default function ReportCardsPage() {
         `/api/admin/report-cards/bulk/${selectedClassId}`
       );
       for (const r of res.data.data.reports) {
-        // eslint-disable-next-line no-await-in-loop
+         
         await downloadReportCard(r);
       }
     } catch {

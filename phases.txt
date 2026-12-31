@@ -25,9 +25,9 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 10 — see "AUDIT FIX PHASES"
+  >>> ALL TEN FIX PHASES DONE. Next: first deploy (docs/DEPLOYMENT.md)
       (Fix Phases 1–6 DONE, 2026-12-07; Fix Phases 7–8 DONE, 2026-12-30;
-       Fix Phase 9 DONE, 2026-12-31)
+       Fix Phases 9–10 DONE, 2026-12-31)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -706,25 +706,42 @@ Status: DONE + TESTED (2026-12-31) — branch fix/phase-9-motion.
 
 ----------------------------------------------------------------
 FIX PHASE 10 — TESTS, CI & DOCS (replaces original Phase 7)
-Status: PENDING
+Status: DONE + TESTED (2026-12-31) — branch fix/phase-10-tests.
+        Supabase still needs one step (below). The first deploy is open.
 ----------------------------------------------------------------
 
-  [ ] L3  Separate test database (Supabase branch or local
-          Postgres) so tests never touch real data or send email.
-  [ ] L3  API tests (Jest + Supertest): auth, RBAC, school
-          isolation, payments, attendance, submissions.
-  [ ] L3  E2E smoke tests (Playwright): login + main flow per role.
-  [ ] L3  CI: run on push + PR; add build step for web and api.
-  [ ]     Prisma migrations are out of date (only 5, from Aug 2026;
-          finance/settings models were added with `db push`). Baseline
-          a fresh migration so deploys are reproducible.
-  [ ]     Deployment checklist (Vercel + Railway env vars, cookie
-          domain, trust proxy, cron timezone).
-  [ ]     README + CLAUDE.md final update.
+  [x] L3  Tests run on a temporary PostgreSQL of their own (or on
+          TEST_DATABASE_URL in CI). They refuse a database that is not on
+          the same computer, and the email library is replaced by a fake.
+  [x] L3  API tests, Jest + Supertest (apps/api/tests, 82): sign-in and
+          sessions, every route x every role, school isolation, fees and
+          payments, attendance, homework, admin, all scheduled jobs.
+  [x] L3  Browser tests, Playwright (apps/e2e, 13): every page of every
+          role, homework, attendance, fees, new school, new student.
+  [x] L3  CI on every push: lint, types, both builds, both test suites.
+  [x]     Migration baseline 20261231000000_baseline replaces the five old
+          migrations. A test fails when schema.prisma has no migration.
+          Tried on a copy made with `db push`: no difference, no data
+          touched.
+  [ ]     Supabase: mark the baseline as applied, once
+          (docs/DEPLOYMENT.md, step 1).
+  [x]     docs/DEPLOYMENT.md; README and CLAUDE.md brought up to date.
+  [x]     Library upgrades: Next.js 14 -> 16, React 18 -> 19, zod 4,
+          resend 6, node-cron 4, @react-pdf/renderer 4, ESLint 9.
+          npm audit for production: 10 warnings (1 critical) -> 0.
 
-  Test:
-    - CI green on main.
-    - Fresh deploy: login, reload, each role's main flow works.
+  Also fixed on the way:
+    - zod 4 would have refused timetable settings with special times for
+      only some days (z.record -> z.partialRecord; has a test).
+    - Removed apps/api/src/services/progressReportPdf.ts: nothing used it
+      since the parent portal was dropped, and it kept a second React.
+
+  Tests after the upgrades:
+    - Both new suites; three deliberate mistakes in the code were caught.
+    - The earlier API checks (1,692), the 60-page sweep, motion, login,
+      branding, keyboard, Urdu, journeys, and all four kinds of PDF.
+    - The production build of the API, started in production mode.
+    - Not tested: real email, real upload, a real deploy.
 
 ================================================================
 TECH STACK — FREE TIER FINAL

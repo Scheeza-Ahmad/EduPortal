@@ -35,7 +35,7 @@ free-tier infrastructure.
 
 | Layer          | Choice                                    | Notes                     |
 |----------------|--------------------------------------------|----------------------------|
-| Frontend       | Next.js 14 (App Router) + TypeScript       | Vercel free tier           |
+| Frontend       | Next.js 16 (App Router) + TypeScript       | Vercel free tier           |
 | UI             | Tailwind CSS + shadcn/ui + Radix           | —                          |
 | Data fetching  | SWR + Axios                                | Global cache config        |
 | Charts         | Recharts (lazy-loaded)                     | —                          |
@@ -75,7 +75,7 @@ eduportal/
 ├── apps/
 │   ├── web/                     # Next.js frontend
 │   │   ├── app/
-│   │   │   ├── (auth)/          # /login (role-select → sign in → forgot password)
+│   │   │   ├── (auth)/          # /login, /change-password
 │   │   │   ├── super-admin/     # Platform administration
 │   │   │   ├── admin/           # School admin dashboard
 │   │   │   ├── teacher/         # Teacher dashboard
@@ -89,12 +89,16 @@ eduportal/
 │       │   ├── routes/          # auth, admin, teacher, student, finance, coordinator, super, upload
 │       │   ├── controllers/     # Business logic per route
 │       │   ├── middleware/      # auth (JWT verify), RBAC, validation
-│       │   ├── services/        # Cloudinary, Resend, PDF generation
+│       │   ├── services/        # Report card data
 │       │   ├── jobs/            # 20+ cron / event-driven automation jobs
 │       │   └── utils/           # prisma client, response helpers, mailer
-│       └── prisma/
-│           ├── schema.prisma
-│           └── seed.ts          # Seeds the super admin account
+│       ├── prisma/
+│       │   ├── schema.prisma
+│       │   ├── migrations/      # Applied with `prisma migrate deploy`
+│       │   └── seed.ts          # Seeds the super admin account
+│       └── tests/               # API tests (Jest + Supertest)
+│   └── e2e/                     # Browser tests (Playwright)
+├── docs/DEPLOYMENT.md           # Deployment checklist
 ├── .env.example
 └── CLAUDE.md                    # Internal engineering/AI-assistant context doc
 ```
@@ -106,7 +110,7 @@ eduportal/
 ```
 1. POST /api/auth/login
    → Zod validation
-   → rate-limited: 5 attempts / IP / 15 min (see Security below)
+   → rate-limited: 5 wrong passwords / account / 15 min (see below)
    → bcrypt.compare(password, hash)
    → access token  (JWT, 15 min, kept in memory on the client)
    → refresh token (JWT, 7 days, httpOnly + Secure + SameSite=Strict cookie)
@@ -124,33 +128,31 @@ eduportal/
 
 4. Wrong credentials (401 on /api/auth/login itself)
    → excluded from the refresh/redirect flow above — the user stays on the
-     login form and simply sees "Incorrect email or password"
+     login form and simply sees "Invalid credentials"
 
 5. Too many attempts (429)
-   → the server computes exactly how many minutes remain in the current
-     rate-limit window and returns it in the response, e.g.
-     "Too many attempts. You're locked out for 12 minutes. Please try
-     again after 12 minutes." — shown inline, no page reload
+   → the server says how many minutes remain, e.g. "Too many failed
+     sign-in attempts. Please try again in 12 minutes." — shown inline
 ```
 
 ### Login rate limiting, in detail
 
-- **`express-rate-limit`**, 5 attempts per **IP** per 15-minute window, on
-  `/login`, `/forgot-password`, and `/reset-password`. Self-expires — no
-  manual unlock needed, and none exists.
+- **`express-rate-limit`**, in 15-minute windows: 5 wrong passwords for one
+  account from one IP, and 100 failed sign-ins from one IP in total. A whole
+  school shares one IP, so one student's typos must not lock out the rest.
+  Self-expires — no manual unlock needed, and none exists.
 - A separate **in-memory failed-attempt counter** (also per IP) fires an
   email alert to every `super_admin` after 3 failed attempts on the same
   IP within 15 minutes — informational only, it does not block anything.
-- Neither mechanism ever touches a user's `isActive` flag — this is IP-level
-  throttling, not an account lock.
+- Neither mechanism ever touches a user's `isActive` flag.
 
 ---
 
 ## 🛡️ Security
 
 - **Helmet** — secure HTTP headers (XSS, clickjacking, MIME sniffing).
-- **`express-rate-limit`** — global (500 req / 15 min / IP) and a stricter
-  login limiter (5 / 15 min / IP) with a lockout-minutes message.
+- **`express-rate-limit`** — 1000 requests / user / 15 min, and stricter
+  limits on sign-in and password codes, with the minutes left in the message.
 - **bcrypt**, 12 rounds, for every password hash.
 - **JWT** — access token in memory only; refresh token in an `httpOnly`
   cookie, rotated on every use.
@@ -188,7 +190,7 @@ EduPortal was profiled and tuned for fast navigation across the board:
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js ≥ 18.18
+- Node.js ≥ 20.9 (22 is what CI uses)
 - A PostgreSQL database (Supabase recommended — free tier)
 - Cloudinary, Resend accounts (both have free tiers)
 
@@ -205,7 +207,7 @@ cp .env.example apps/web/.env.local   # only NEXT_PUBLIC_* vars are needed here
 
 # 3. Set up the database
 cd apps/api
-npx prisma migrate dev
+npx prisma migrate deploy
 npm run seed                          # creates the seeded super admin
 
 # 4. Run both apps (from the repo root, two terminals)
@@ -223,6 +225,26 @@ npm run dev:web                       # http://localhost:3000
 | `npm run build:api`   | Compile TypeScript — backend         |
 | `npm run typecheck`   | `tsc --noEmit` across all workspaces  |
 | `npm run lint`        | Lint across all workspaces            |
+| `npm test`            | API tests                             |
+| `npm run test:e2e`    | Builds the site, then browser tests   |
+
+### Tests
+
+`npm test` and `npm run test:e2e` start a temporary PostgreSQL of their own
+and delete it afterwards. They never use `apps/api/.env`, refuse a database
+that is not on this computer, and send no email. The browser tests use Edge
+on Windows; elsewhere run `npx playwright install chromium` once in
+`apps/e2e`.
+
+- **API tests** (`apps/api/tests`): sign-in and sessions, every route against
+  every role, one school's data against another school's staff, fees and
+  payments, attendance, homework and grades, the scheduled jobs, and that the
+  migrations match `schema.prisma`.
+- **Browser tests** (`apps/e2e`): each role opens every page of its menu, and
+  the main journeys (homework, attendance, fees, new school, new student).
+
+GitHub Actions runs lint, types, both builds and both test suites on every
+push (`.github/workflows/ci.yml`).
 
 ---
 
@@ -265,7 +287,7 @@ cd apps/api
 # 1. Point DATABASE_URL (in apps/api/.env) at the EMPTY target database,
 #    e.g. a new Supabase project. Check first with a local database.
 # 2. Create the tables
-npx prisma db push
+npx prisma migrate deploy
 # 3. Load the backup (refuses to run if the target already has data)
 npx ts-node --transpile-only scripts/restore-backup.ts ./eduportal-backup-<time>.json.gz --yes
 ```
@@ -281,6 +303,8 @@ count of every table with the backup.
 | Backend    | Railway   | Free ($5 credit)  |
 | Database   | Supabase  | Free (500 MB)     |
 | CI/CD      | GitHub Actions | Free         |
+
+Settings, variables and the order of the steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 ---
 

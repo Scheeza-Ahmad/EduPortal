@@ -15,6 +15,8 @@ node_modules/
 
 # Next.js
 apps/web/.next/
+apps/web/.next-e2e/
+apps/web/next-env.d.ts
 apps/web/out/
 apps/web/.vercel
 
@@ -35,6 +37,8 @@ yarn-error.log*
 
 # Testing
 coverage/
+apps/e2e/test-results/
+apps/e2e/playwright-report/
 
 # IDE / OS
 .vscode/*

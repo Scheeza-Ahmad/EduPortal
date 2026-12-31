@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
  * Money is stored as DECIMAL(12,2) (exact rupees and paisa). Prisma returns
  * those columns as Prisma.Decimal; all arithmetic here is done in whole
  * paisa (integers) so totals never pick up float dust like 0.30000000000000004.
- * API responses still carry plain numbers (see the JSON replacer in index.ts).
+ * API responses still carry plain numbers (see the JSON replacer in app.ts).
  */
 export type MoneyLike = number | string | Prisma.Decimal;
 

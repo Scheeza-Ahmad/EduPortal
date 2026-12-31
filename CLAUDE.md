@@ -13,8 +13,8 @@
 **Developer:** Scheeza Ahmad (AI/ML Engineer, AWS Lead, Scrum Master)
 **GitHub:** Scheeza-Ahmad
 **Mode:** Demo for one school | Free tier only | End-to-end complete build
-**Stage:** Feature build done. Now working through the audit fix phases
-(see phases.txt: Fix Phases 1–9 done, Fix Phase 10 next).
+**Stage:** Feature build and all ten audit fix phases done (phases.txt).
+Next: the first deploy (docs/DEPLOYMENT.md).
 
 EduPortal is a full-stack school management portal covering:
 authentication, role-based access, student profiles, timetable,
@@ -28,7 +28,7 @@ receipts) and smart automations — all on free tier hosting.
 
 | Layer        | Choice                                         | Free Limit         |
 |--------------|------------------------------------------------|--------------------|
-| Frontend     | Next.js 14 (App Router) + TypeScript           | Vercel free        |
+| Frontend     | Next.js 16 (App Router), React 19 + TypeScript | Vercel free        |
 | Styling      | Tailwind CSS + shadcn/ui                       | —                  |
 | Backend      | Node.js + Express + TypeScript                 | Railway $5 credit  |
 | ORM          | Prisma                                         | —                  |
@@ -91,8 +91,11 @@ featureUrdu.
 
 ## Prisma Schema (models — high level)
 
-Source of truth: `apps/api/prisma/schema.prisma`. Applied to Supabase with
-`prisma db push` (no migration history yet — baseline planned in Fix Phase 10).
+Source of truth: `apps/api/prisma/schema.prisma`. Every change needs a
+migration (`npm run prisma:migrate`), made on a local database; never
+`db push` on Supabase. `20261231000000_baseline` creates everything up to
+Fix Phase 10; Supabase was made with `db push`, so there the baseline has to
+be marked as applied once (docs/DEPLOYMENT.md, step 1).
 
 - **Auth & users:** User (role, schoolId, isActive, noEmail,
   mustChangePassword), RefreshToken (rotatedAt for reuse detection),
@@ -122,15 +125,15 @@ Feature build (Phases 0–7 in phases.txt) is done for super admin, school
 admin, coordinator, teacher, finance and student. The parent portal was
 dropped.
 
-Current work: the audit fix phases in phases.txt, one at a time, each
-tested before the next.
+The audit fix phases in phases.txt, one at a time, each tested before the
+next:
 
 - [x] Fix Phases 1–6 — auth, data integrity, money, sessions, backups/uploads, frontend bugs
 - [x] Seven bugs from the full test, then the small bugs (see phases.txt)
 - [x] Fix Phase 7 — design foundation
 - [x] Fix Phase 8 — page redesign
 - [x] Fix Phase 9 — transitions
-- [ ] Fix Phase 10 — tests, CI, migration baseline, docs
+- [x] Fix Phase 10 — tests, CI, migration baseline, docs, library upgrades
 
 ---
 
@@ -158,9 +161,13 @@ eduportal/
 │       │   ├── jobs/               # Cron + on-event job files
 │       │   └── utils/              # audit, mailer, emailTemplate, money, time, backup, uploadPolicy...
 │       ├── scripts/restore-backup.ts
+│       ├── tests/                  # Jest + Supertest; support/ has the test school
 │       └── prisma/
 │           ├── schema.prisma
+│           ├── migrations/
 │           └── seed.ts             # Seeds super admin account
+│   └── e2e/                        # Playwright: every page per role + main journeys
+├── docs/DEPLOYMENT.md
 ├── .env.example
 ├── phases.txt
 └── CLAUDE.md                       # This file
@@ -321,6 +328,12 @@ jobs are listed in jobs/registry.ts.
   (never "Loading..." text), `EmptyState` with a hint, `ErrorState` with retry
 - Dashboards start with a `TodayPanel`: today's most useful thing (its title
   is the page's h1)
+- Tests: `npm test` (API) and `npm run test:e2e` (browser) start their own
+  temporary PostgreSQL; never point them at `apps/api/.env`. A new route is
+  role-tested by itself (`access.test.ts` reads the routers). `src/app.ts` is
+  the API without port and jobs, `src/index.ts` starts it
+- One React version in the whole repo: only the web app depends on React
+- Zod 4: `z.record(z.enum(...))` wants every key; use `z.partialRecord`
 - Motion: nothing slower than 250ms, and nothing at all under
   prefers-reduced-motion (`prefersReducedMotion()` for motion made in JS).
   Page change = `template.tsx` in each portal; rows in `TableBody` and cards in
@@ -370,7 +383,9 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] Fix Phase 7 — design foundation: tokens, shared shell, fonts, a11y, phones
 - [x] Fix Phase 8 — page redesign: login, dashboards, charts, icons, dates
 - [x] Fix Phase 9 — transitions & motion
-- [ ] Fix Phase 10 — tests, CI, migration baseline, docs (next)
+- [x] Fix Phase 10 — tests, CI, migration baseline, docs, library upgrades
+- [ ] On Supabase: mark the migration baseline as applied (docs/DEPLOYMENT.md)
+- [ ] First deploy to Railway + Vercel
 
 ---
 

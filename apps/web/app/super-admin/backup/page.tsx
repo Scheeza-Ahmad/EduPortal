@@ -89,7 +89,7 @@ export default function BackupPage() {
       const res = await api.get<{ success: boolean; data: { url: string } }>(
         `/api/super/backup/download?publicId=${encodeURIComponent(publicId)}`
       );
-      window.location.href = res.data.data.url;
+      window.location.assign(res.data.data.url);
     } catch {
       setError('Could not get a download link for that backup.');
     }

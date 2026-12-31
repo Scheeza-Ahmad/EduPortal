@@ -3772,7 +3772,7 @@ const timetableSettingsSchema = z.object({
   breakStartTime: z.string().regex(/^\d{2}:\d{2}$/),
   breakDuration: z.number().int().min(0).max(120),
   workingDays: z.array(z.enum(WORKING_DAY_VALUES)).min(1),
-  dayOverrides: z.record(z.enum(WORKING_DAY_VALUES), dayOverrideSchema).optional(),
+  dayOverrides: z.partialRecord(z.enum(WORKING_DAY_VALUES), dayOverrideSchema).optional(),
 });
 
 export async function updateTimetableSettings(req: AuthRequest, res: Response): Promise<void> {

@@ -102,7 +102,8 @@ api.interceptors.response.use(
     const errorCode = (error.response?.data as { code?: string } | undefined)?.code;
     if (error.response?.status === 403 && errorCode === 'PASSWORD_CHANGE_REQUIRED') {
       if (typeof window !== 'undefined' && window.location.pathname !== '/change-password') {
-        window.location.href = '/change-password';
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload also clears what is in memory
+        window.location.assign('/change-password');
       }
       return Promise.reject(error);
     }
@@ -121,7 +122,8 @@ api.interceptors.response.use(
 
       useAuthStore.getState().clearAuth();
       if (typeof window !== 'undefined') {
-        window.location.href = '/login';
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload also clears what is in memory
+        window.location.assign('/login');
       }
     }
 

@@ -4,7 +4,7 @@
  *
  *   1. Point DATABASE_URL at the target database (a new Supabase project,
  *      or a local one to check the file first).
- *   2. Create the tables:   npx prisma db push
+ *   2. Create the tables:   npx prisma migrate deploy
  *   3. Restore:             npx ts-node scripts/restore-backup.ts <file.json.gz> --yes
  *
  * It refuses to write into a database that already has data, and does the
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
     const present = new Set(existing.map((t) => t.table_name));
     const missing = Object.keys(backup.tables).filter((t) => !present.has(t));
-    if (missing.length) throw new Error(`Target is missing tables: ${missing.join(', ')}. Run "npx prisma db push" first.`);
+    if (missing.length) throw new Error(`Target is missing tables: ${missing.join(', ')}. Run "npx prisma migrate deploy" first.`);
 
     for (const table of Object.keys(backup.tables)) {
       const [{ n }] = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "${table}"`);

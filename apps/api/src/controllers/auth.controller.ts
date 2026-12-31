@@ -187,7 +187,7 @@ export async function login(req: Request, res: Response): Promise<void> {
   const passwordMatches = await bcrypt.compare(password, user?.password ?? (await getDummyHash()));
 
   if (!user || !user.isActive || !passwordMatches) {
-    // req.ip is the real client IP once `trust proxy` is set (see index.ts).
+    // req.ip is the real client IP once `trust proxy` is set (see app.ts).
     recordFailedLogin(req.ip ?? 'unknown', email);
     send(res, 401, undefined, 'Invalid credentials');
     return;
