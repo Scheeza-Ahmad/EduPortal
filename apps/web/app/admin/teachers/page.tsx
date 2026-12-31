@@ -178,8 +178,8 @@ export default function TeachersPage() {
     }
   }
 
-  async function loadTeachers() {
-    setLoading(true);
+  async function loadTeachers(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { teachers: Teacher[] } }>(
@@ -315,7 +315,7 @@ export default function TeachersPage() {
     setTogglingId(teacher.id);
     try {
       await api.delete(`/api/admin/teachers/${teacher.id}`);
-      await loadTeachers();
+      await loadTeachers(true);
     } catch {
       setError('Failed to update teacher status.');
     } finally {
@@ -340,7 +340,7 @@ export default function TeachersPage() {
         coordinatorWing,
       });
       setCoordinatorTarget(null);
-      await loadTeachers();
+      await loadTeachers(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setCoordinatorError(axiosErr.response?.data?.error ?? 'Failed to assign coordinator.');
@@ -358,7 +358,7 @@ export default function TeachersPage() {
         coordinatorWing: null,
       });
       setRemoveCoordinatorTarget(null);
-      await loadTeachers();
+      await loadTeachers(true);
     } catch {
       setError('Failed to remove coordinator role.');
     } finally {

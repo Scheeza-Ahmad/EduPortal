@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/table';
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDayRange } from '@/lib/dates';
 
 interface TeacherLeaveRow {
@@ -47,8 +48,8 @@ export default function CoordinatorTeacherLeavesPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [actingId, setActingId] = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { leaves: TeacherLeaveRow[] } }>(
@@ -73,7 +74,7 @@ export default function CoordinatorTeacherLeavesPage() {
         action,
         reviewNote: notes[id] || undefined,
       });
-      await load();
+      await load(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to update leave request.'));
     } finally {
@@ -100,7 +101,7 @@ export default function CoordinatorTeacherLeavesPage() {
               {pending.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No pending leave requests.</p>
               ) : (
-                <div className="space-y-3">
+                <MotionList className="space-y-3">
                   {pending.map((l) => (
                     <div key={l.id} className="space-y-2 rounded-md border p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -140,7 +141,7 @@ export default function CoordinatorTeacherLeavesPage() {
                       </div>
                     </div>
                   ))}
-                </div>
+                </MotionList>
               )}
             </CardContent>
           </Card>

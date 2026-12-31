@@ -124,7 +124,7 @@ export default function LoginPage() {
 
       router.push(getRoleHome(user.role));
     } catch (err) {
-      setLoginError(getErrorMessage(err, 'Incorrect email or password. Please try again.'));
+      setLoginError(getErrorMessage(err, 'Could not reach the server. Check your internet and try again.'));
       setPassword(''); // clear only the password — email stays so the user isn't retyping it
       setLoginLoading(false);
     }

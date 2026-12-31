@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loading } from '@/components/shared/Loading';
+import { SaveButton } from '@/components/shared/SaveButton';
 
 interface DayOverride {
   schoolStartTime?: string;
@@ -361,9 +361,9 @@ export function TimetableSettingsTab() {
         </p>
       )}
 
-      <Button onClick={handleSave} disabled={saving}>
-        {saving ? 'Saving...' : 'Save Timetable Settings'}
-      </Button>
+      <SaveButton onClick={handleSave} saving={saving} saved={error === null}>
+        Save Timetable Settings
+      </SaveButton>
     </div>
   );
 }

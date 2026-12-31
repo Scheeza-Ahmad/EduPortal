@@ -126,8 +126,8 @@ export default function SchoolsPage() {
   const [featuresValues, setFeaturesValues] = useState<Record<string, boolean>>({});
   const [featuresLoading, setFeaturesLoading] = useState(false);
 
-  async function loadSchools() {
-    setLoading(true);
+  async function loadSchools(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { schools: School[] } }>(
@@ -189,7 +189,7 @@ export default function SchoolsPage() {
         });
       }
       setDialogOpen(false);
-      await loadSchools();
+      await loadSchools(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to save school.');
@@ -206,7 +206,7 @@ export default function SchoolsPage() {
       } else {
         await api.patch(`/api/super/schools/${school.id}`, { isActive: true });
       }
-      await loadSchools();
+      await loadSchools(true);
     } catch {
       setError('Failed to update school status.');
     } finally {
@@ -244,7 +244,7 @@ export default function SchoolsPage() {
     try {
       await api.post(`/api/super/schools/${assignSchool.id}/admin/create`, createAdminForm);
       setAssignDialogOpen(false);
-      await loadSchools();
+      await loadSchools(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setCreateAdminError(axiosErr.response?.data?.error ?? 'Failed to create admin.');
@@ -262,7 +262,7 @@ export default function SchoolsPage() {
     try {
       await api.patch(`/api/super/schools/${assignSchool.id}/admin`, { userId: selectedUserId });
       setAssignDialogOpen(false);
-      await loadSchools();
+      await loadSchools(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setAssignExistingError(axiosErr.response?.data?.error ?? 'Failed to assign admin.');

@@ -25,8 +25,9 @@ CURRENT STATUS (2026-12-05)
   Rule: one fix phase at a time. A phase is finished only when every
   item is done AND its "Test" checklist passes. Then the next phase.
 
-  >>> ACTIVE: FIX PHASE 9 — see "AUDIT FIX PHASES"
-      (Fix Phases 1–6 DONE, 2026-12-07; Fix Phases 7–8 DONE, 2026-12-30)
+  >>> ACTIVE: FIX PHASE 10 — see "AUDIT FIX PHASES"
+      (Fix Phases 1–6 DONE, 2026-12-07; Fix Phases 7–8 DONE, 2026-12-30;
+       Fix Phase 9 DONE, 2026-12-31)
 
 ----------------------------------------------------------------
 PHASE 0 — PROJECT SETUP & ARCHITECTURE
@@ -673,20 +674,35 @@ Status: DONE + TESTED (2026-12-30) — branch fix/phase-8-pages.
 
 ----------------------------------------------------------------
 FIX PHASE 9 — TRANSITIONS & MOTION
-Status: PENDING
+Status: DONE + TESTED (2026-12-31) — branch fix/phase-9-motion.
+        No database change, no API change.
 ----------------------------------------------------------------
 
-  [ ] D8  Page change: content fades + rises 4px over 160ms
-          (app/*/template.tsx).
-  [ ]     Sidebar active highlight slides to the clicked item.
-  [ ]     Dialogs / sheets scale + fade (tailwindcss-animate).
-  [ ]     List rows animate in on add, out on remove; save buttons
-          show a short check-mark confirmation.
-  [ ]     All motion disabled under prefers-reduced-motion.
+  [x] D8  Page change: content fades + rises 4px over 160ms
+          (app/*/template.tsx, components/page-transition.tsx).
+  [x]     Sidebar active highlight slides to the clicked item.
+  [x]     Dialogs / sheets scale + fade (tailwindcss-animate), 150-200ms.
+  [x]     List rows animate in on add, out on remove (lib/useListMotion.ts:
+          every table through TableBody, card lists through MotionList).
+          Save buttons show a short check mark (SaveButton).
+  [x]     All motion off under prefers-reduced-motion, charts too.
 
-  Test:
-    - Motion feels quick (no transition > 250ms).
-    - With OS "reduce motion" on, nothing animates.
+  Also changed:
+    - After an add, edit or delete, the list stays on screen and updates
+      in place. Before, it turned into a skeleton each time (26 pages).
+    - Charts draw in 240ms instead of 1.5s.
+    - Login said "Incorrect email or password" when the server could not
+      be reached; it now says so.
+
+  Tests:
+    - 31 motion checks on the built website (Edge), with and without
+      "reduce motion": page change, sidebar, rows, cards, dialogs,
+      charts, save button (also when saving fails), Urdu, phone menu.
+      Nothing measured is slower than 250ms.
+    - Regression: the 60-page sweep of all 6 roles (light, dark, 375px),
+      login, branding, keyboard, Urdu and click-through journeys. Of the
+      API suites only the two that prepare the test data were rerun (47
+      checks), as the API code did not change.
 
 ----------------------------------------------------------------
 FIX PHASE 10 — TESTS, CI & DOCS (replaces original Phase 7)

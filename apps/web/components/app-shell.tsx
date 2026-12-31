@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -71,6 +71,9 @@ function Brand({ suffix }: { suffix?: string }) {
   );
 }
 
+// The server has no layout to measure, and warns about useLayoutEffect.
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 /** The register's index: the page you are on is a paper tab that runs into
  * the page itself. */
 function NavList({ home, items, joined }: { home: string; items: NavItem[]; joined: boolean }) {
@@ -82,8 +85,39 @@ function NavList({ home, items, joined }: { home: string; items: NavItem[]; join
 
   const current = pendingHref ?? pathname;
 
+  // The paper tab lies behind the links and slides to the current one. Until
+  // it has been measured, the link has the paper colour itself.
+  const listRef = useRef<HTMLUListElement>(null);
+  const [tab, setTab] = useState<{ top: number; height: number } | null>(null);
+  useBrowserLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const place = () => {
+      const link = list.querySelector<HTMLElement>('[aria-current=page]');
+      setTab((old) => {
+        if (!link) return null;
+        const next = { top: link.offsetTop, height: link.offsetHeight };
+        return old && old.top === next.top && old.height === next.height ? old : next;
+      });
+    };
+    place();
+    const resize = new ResizeObserver(place); // another font or language
+    resize.observe(list);
+    return () => resize.disconnect();
+  }, [current, items]);
+
   return (
-    <ul className={cn('space-y-0.5 pl-3', !joined && 'pr-3')}>
+    <ul ref={listRef} className={cn('relative flex flex-col gap-0.5 pl-3', !joined && 'pr-3')}>
+      {tab && (
+        <li
+          aria-hidden="true"
+          className={cn(
+            'absolute left-3 top-0 bg-background transition-transform duration-200 ease-out',
+            joined ? 'right-0 rounded-l-md' : 'right-3 rounded-md'
+          )}
+          style={{ height: tab.height, transform: `translateY(${tab.top}px)` }}
+        />
+      )}
       {items.map((item) => {
         const isActive = item.href === home ? current === home : current.startsWith(item.href);
         const isPending = pendingHref === item.href && pendingHref !== pathname;
@@ -95,9 +129,9 @@ function NavList({ home, items, joined }: { home: string; items: NavItem[]; join
               aria-current={isActive ? 'page' : undefined}
               onClick={() => setPendingHref(item.href)}
               className={cn(
-                'flex min-h-10 items-center justify-between gap-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-sidebar-foreground',
+                'relative flex min-h-10 items-center justify-between gap-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-sidebar-foreground',
                 joined ? 'rounded-l-md' : 'rounded-md',
-                isActive ? 'bg-background text-primary-ink' : 'hover:bg-sidebar-foreground/10'
+                isActive ? cn('text-primary-ink', !tab && 'bg-background') : 'hover:bg-sidebar-foreground/10'
               )}
             >
               <span lang={language}>{t(item.key, language)}</span>

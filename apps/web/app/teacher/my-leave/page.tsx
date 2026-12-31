@@ -58,8 +58,8 @@ export default function MyLeavePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { leaves: TeacherLeaveRow[] } }>(
@@ -90,7 +90,7 @@ export default function MyLeavePage() {
     try {
       await api.post('/api/teacher/leave', form);
       setDialogOpen(false);
-      await load();
+      await load(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to submit leave application.'));
     } finally {

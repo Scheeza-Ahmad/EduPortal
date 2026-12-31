@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDay } from '@/lib/dates';
 
 interface FinanceOfficer {
@@ -53,8 +54,8 @@ export default function FinanceOfficerPage() {
   );
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
-  async function loadOfficers() {
-    setLoading(true);
+  async function loadOfficers(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { officers: FinanceOfficer[] } }>(
@@ -83,7 +84,7 @@ export default function FinanceOfficerPage() {
       setCreateSuccess(`Finance officer account created for ${createForm.email}. A welcome email has been sent.`);
       setCreateForm({ name: '', email: '', password: '' });
       setShowCreateForm(false);
-      await loadOfficers();
+      await loadOfficers(true);
     } catch (err) {
       setCreateError(getErrorMessage(err, 'Failed to create finance officer.'));
     } finally {
@@ -109,7 +110,7 @@ export default function FinanceOfficerPage() {
         password: editForm.password || undefined,
       });
       setEditTarget(null);
-      await loadOfficers();
+      await loadOfficers(true);
     } catch (err) {
       setEditError(getErrorMessage(err, 'Failed to update finance officer.'));
     } finally {
@@ -123,7 +124,7 @@ export default function FinanceOfficerPage() {
     try {
       await api.patch(`/api/admin/finance/users/${confirmTarget.officer.id}/${confirmTarget.action}`);
       setConfirmTarget(null);
-      await loadOfficers();
+      await loadOfficers(true);
     } catch {
       setError(`Failed to ${confirmTarget.action} finance officer.`);
     } finally {
@@ -161,7 +162,7 @@ export default function FinanceOfficerPage() {
       ) : (
         <>
           {officers.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <MotionList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {officers.map((officer) => (
                 <Card key={officer.id}>
                   <CardHeader className="pb-2">
@@ -202,7 +203,7 @@ export default function FinanceOfficerPage() {
                   </CardContent>
                 </Card>
               ))}
-            </div>
+            </MotionList>
           )}
 
           {createSuccess && (

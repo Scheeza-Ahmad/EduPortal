@@ -156,8 +156,8 @@ export default function StudentFeesPage() {
     }
   }
 
-  async function loadFees() {
-    setLoading(true);
+  async function loadFees(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const params: Record<string, string> = {};
@@ -212,7 +212,7 @@ export default function StudentFeesPage() {
         discountPolicyId: selectedPolicyId,
       });
       setDiscountTarget(null);
-      await loadFees();
+      await loadFees(true);
     } catch (err) {
       setDiscountError(getErrorMessage(err, 'Failed to apply discount.'));
     } finally {
@@ -284,7 +284,7 @@ export default function StudentFeesPage() {
       );
       setPaymentTarget(null);
       setReceipt(res.data.data);
-      await loadFees();
+      await loadFees(true);
     } catch (err) {
       setPaymentError(getErrorMessage(err, 'Failed to record payment.'));
       setQuoteVersion((v) => v + 1); // the amount may have changed meanwhile

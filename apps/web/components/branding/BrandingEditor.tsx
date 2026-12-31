@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { FileUploadField } from '@/components/file-upload-field';
+import { SaveButton } from '@/components/shared/SaveButton';
 import { BRAND_FONTS, defaultBranding } from '@/lib/BrandingContext';
 import { darkenColor, isHexColor, textOn } from '@/lib/color';
 
@@ -287,9 +288,9 @@ export function BrandingEditor({ title, initial, onSave, onPreviewPortal }: Bran
             Preview Portal
           </Button>
         )}
-        <Button type="button" onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving...' : 'Save Branding'}
-        </Button>
+        <SaveButton type="button" onClick={handleSave} saving={saving} saved={saved}>
+          Save Branding
+        </SaveButton>
       </div>
     </div>
   );

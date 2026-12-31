@@ -72,8 +72,8 @@ export default function SubjectsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function loadTemplates() {
-    setLoading(true);
+  async function loadTemplates(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { templates: ClassSubjectTemplate[] } }>(
@@ -125,7 +125,7 @@ export default function SubjectsPage() {
         });
       }
       setDialogOpen(false);
-      await loadTemplates();
+      await loadTemplates(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to save subject.'));
     } finally {
@@ -137,7 +137,7 @@ export default function SubjectsPage() {
     setDeletingId(template.id);
     try {
       await api.delete(`/api/admin/class-subjects/${template.id}`);
-      await loadTemplates();
+      await loadTemplates(true);
     } catch {
       setError('Failed to delete subject.');
     } finally {

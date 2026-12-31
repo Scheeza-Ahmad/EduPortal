@@ -26,6 +26,7 @@ import {
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDateTime } from '@/lib/dates';
 
 interface ClassOption {
@@ -100,8 +101,8 @@ export default function AnnouncementsPage() {
     }
   }
 
-  async function loadAnnouncements() {
-    setLoading(true);
+  async function loadAnnouncements(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
 
     const params = new URLSearchParams();
@@ -147,7 +148,7 @@ export default function AnnouncementsPage() {
         audience: form.audience,
       });
       setDialogOpen(false);
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to post announcement.');
@@ -160,7 +161,7 @@ export default function AnnouncementsPage() {
     setDeletingId(announcement.id);
     try {
       await api.delete(`/api/admin/announcements/${announcement.id}`);
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch {
       setError('Failed to delete announcement.');
     } finally {
@@ -203,7 +204,7 @@ export default function AnnouncementsPage() {
       ) : announcements.length === 0 ? (
         <EmptyState title="No announcements yet" hint="Use Add Announcement to tell the whole school or one class." />
       ) : (
-        <div className="space-y-3">
+        <MotionList className="space-y-3">
           {announcements.map((a) => (
             <Card key={a.id}>
               <CardHeader className="flex-row items-start justify-between space-y-0 pb-2">
@@ -232,7 +233,7 @@ export default function AnnouncementsPage() {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </MotionList>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

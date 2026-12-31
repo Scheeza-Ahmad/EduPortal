@@ -46,8 +46,8 @@ export default function StaffLeavesPage() {
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { leaves: StaffLeaveRow[] } }>(
@@ -69,7 +69,7 @@ export default function StaffLeavesPage() {
     setActingId(id);
     try {
       await api.patch(`/api/admin/staff-leaves/${id}/review`, { action });
-      await load();
+      await load(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to update leave request.'));
     } finally {

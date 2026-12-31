@@ -68,8 +68,8 @@ export default function AdminLeaveRequestsPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [submittingAction, setSubmittingAction] = useState<string | null>(null);
 
-  async function loadRequests() {
-    setLoading(true);
+  async function loadRequests(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const params: Record<string, string> = {};
@@ -109,7 +109,7 @@ export default function AdminLeaveRequestsPage() {
         reviewNote: reviewNote || undefined,
       });
       setReviewTarget(null);
-      await loadRequests();
+      await loadRequests(true);
     } catch (err) {
       setReviewError(getErrorMessage(err, 'Failed to update leave request.'));
     } finally {
@@ -149,7 +149,7 @@ export default function AdminLeaveRequestsPage() {
       {loading ? (
         <Loading />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadRequests} />
+        <ErrorState message={error} onRetry={() => loadRequests()} />
       ) : requests.length === 0 ? (
         <EmptyState title="No leave requests found" hint="Requests from students appear here. Try other dates or another status." />
       ) : (

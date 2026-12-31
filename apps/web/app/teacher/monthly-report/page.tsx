@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loading } from '@/components/shared/Loading';
+import { SaveButton } from '@/components/shared/SaveButton';
 
 interface Stats {
   activitiesCount: number;
@@ -221,9 +222,9 @@ export default function TeacherMonthlyReportPage() {
 
                 {!isLocked && (
                   <div className="flex gap-2">
-                    <Button type="submit" variant="outline" disabled={saving}>
-                      {saving ? 'Saving...' : 'Save as Draft'}
-                    </Button>
+                    <SaveButton type="submit" variant="outline" saving={saving} saved={successMsg !== null}>
+                      Save as Draft
+                    </SaveButton>
                     <Button type="button" disabled={!report || submitting} onClick={handleSubmit}>
                       {submitting ? 'Submitting...' : 'Submit to Coordinator'}
                     </Button>

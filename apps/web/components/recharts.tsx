@@ -2,10 +2,19 @@
 
 import { ReactNode, useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { prefersReducedMotion } from '@/lib/useListMotion';
 
 type RechartsModule = typeof import('recharts');
 
 let loaded: RechartsModule | null = null;
+
+/** Charts draw themselves in 1.5s by default, and ignore "reduce motion". */
+function quickenCharts(charts: RechartsModule): void {
+  const animation = { isAnimationActive: !prefersReducedMotion(), animationDuration: 240 };
+  for (const piece of [charts.Bar, charts.Line, charts.Area, charts.Tooltip]) {
+    Object.assign(piece.defaultProps, animation);
+  }
+}
 
 interface RechartsProps {
   /** Height of the chart, so the page doesn't jump when it appears. */
@@ -32,6 +41,7 @@ export function Recharts({ height = '100%', children }: RechartsProps) {
     let cancelled = false;
     import('recharts')
       .then((module) => {
+        quickenCharts(module);
         loaded = module;
         if (!cancelled) setCharts(module);
       })

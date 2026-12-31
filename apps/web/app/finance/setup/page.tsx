@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { SaveButton } from '@/components/shared/SaveButton';
 
 interface SchoolSettings {
   sessionStartMonth: number;
@@ -201,9 +202,9 @@ function SettingsTab() {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save Settings'}
-          </Button>
+          <SaveButton type="submit" saving={saving} saved={success}>
+            Save Settings
+          </SaveButton>
         </form>
       </CardContent>
     </Card>
@@ -304,9 +305,9 @@ function LateFeeTab() {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save Rule'}
-          </Button>
+          <SaveButton type="submit" saving={saving} saved={success}>
+            Save Rule
+          </SaveButton>
         </form>
       </CardContent>
     </Card>
@@ -330,8 +331,8 @@ function DiscountPoliciesTab() {
   const [newError, setNewError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  async function loadPolicies() {
-    setLoading(true);
+  async function loadPolicies(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { policies: DiscountPolicy[] } }>(
@@ -371,7 +372,7 @@ function DiscountPoliciesTab() {
         marksThreshold: editForm.marksThreshold ? Number(editForm.marksThreshold) : undefined,
       });
       setEditingId(null);
-      await loadPolicies();
+      await loadPolicies(true);
     } catch (err) {
       setEditError(getErrorMessage(err, 'Failed to save policy.'));
     } finally {
@@ -382,7 +383,7 @@ function DiscountPoliciesTab() {
   async function handleDelete(policy: DiscountPolicy) {
     try {
       await api.delete(`/api/finance/discount-policies/${policy.id}`);
-      await loadPolicies();
+      await loadPolicies(true);
     } catch {
       setError('Failed to delete policy.');
     }
@@ -391,7 +392,7 @@ function DiscountPoliciesTab() {
   async function handleReactivate(policy: DiscountPolicy) {
     try {
       await api.patch(`/api/finance/discount-policies/${policy.id}`, { isActive: true });
-      await loadPolicies();
+      await loadPolicies(true);
     } catch {
       setError('Failed to reactivate policy.');
     }
@@ -410,7 +411,7 @@ function DiscountPoliciesTab() {
       });
       setNewForm(EMPTY_POLICY_FORM);
       setAddingNew(false);
-      await loadPolicies();
+      await loadPolicies(true);
     } catch (err) {
       setNewError(getErrorMessage(err, 'Failed to create policy.'));
     } finally {

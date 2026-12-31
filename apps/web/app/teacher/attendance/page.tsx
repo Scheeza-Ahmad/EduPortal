@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Loading } from '@/components/shared/Loading';
+import { SaveButton } from '@/components/shared/SaveButton';
 
 type Status = 'present' | 'absent' | 'late' | 'leave' | 'half_day';
 
@@ -210,9 +211,9 @@ export default function AttendancePage() {
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">Mark Attendance</CardTitle>
-          <Button onClick={handleSave} disabled={saving || roster.length === 0}>
-            {saving ? 'Saving...' : 'Save Attendance'}
-          </Button>
+          <SaveButton onClick={handleSave} saving={saving} saved={saveMessage !== null} disabled={roster.length === 0}>
+            Save Attendance
+          </SaveButton>
         </CardHeader>
         <CardContent>
           {error && <p className="mb-3 text-sm text-destructive">{error}</p>}

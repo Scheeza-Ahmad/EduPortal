@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
 
+import { useListMotion } from "@/lib/useListMotion"
 import { cn } from "@/lib/utils"
 
 const Table = React.forwardRef<
@@ -27,13 +30,24 @@ TableHeader.displayName = "TableHeader"
 const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn("[&_tr:last-child]:border-0", className)}
-    {...props}
-  />
-))
+>(({ className, ...props }, ref) => {
+  const motionRef = useListMotion<HTMLTableSectionElement>()
+  const setRef = React.useCallback(
+    (body: HTMLTableSectionElement | null) => {
+      motionRef(body)
+      if (typeof ref === "function") ref(body)
+      else if (ref) ref.current = body
+    },
+    [motionRef, ref]
+  )
+  return (
+    <tbody
+      ref={setRef}
+      className={cn("[&_tr:last-child]:border-0", className)}
+      {...props}
+    />
+  )
+})
 TableBody.displayName = "TableBody"
 
 const TableFooter = React.forwardRef<

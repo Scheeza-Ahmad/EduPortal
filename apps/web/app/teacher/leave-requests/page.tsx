@@ -60,8 +60,8 @@ export default function TeacherLeaveRequestsPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [submittingAction, setSubmittingAction] = useState<string | null>(null);
 
-  async function loadRequests() {
-    setLoading(true);
+  async function loadRequests(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { requests: LeaveRequestRow[] } }>(
@@ -96,7 +96,7 @@ export default function TeacherLeaveRequestsPage() {
         reviewNote: target ? undefined : reviewNote || undefined,
       });
       setReviewTarget(null);
-      await loadRequests();
+      await loadRequests(true);
     } catch (err) {
       setReviewError(getErrorMessage(err, 'Failed to update leave request.'));
     } finally {

@@ -70,8 +70,8 @@ export default function AdminConsentFormsPage() {
   const [responses, setResponses] = useState<ResponseRow[]>([]);
   const [loadingResponses, setLoadingResponses] = useState(false);
 
-  async function loadForms() {
-    setLoading(true);
+  async function loadForms(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { forms: ConsentForm[] } }>('/api/admin/consent-forms');
@@ -95,7 +95,7 @@ export default function AdminConsentFormsPage() {
       await api.post('/api/admin/consent-forms', form);
       setDialogOpen(false);
       setForm({ title: '', description: '', dueDate: '' });
-      await loadForms();
+      await loadForms(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to create consent form.'));
     } finally {
@@ -106,7 +106,7 @@ export default function AdminConsentFormsPage() {
   async function handleDelete(formToDelete: ConsentForm) {
     try {
       await api.delete(`/api/admin/consent-forms/${formToDelete.id}`);
-      await loadForms();
+      await loadForms(true);
     } catch {
       setError('Failed to delete consent form.');
     }

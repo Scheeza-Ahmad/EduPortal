@@ -81,8 +81,8 @@ export default function CoordinatorsPage() {
 
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  async function loadCoordinators() {
-    setLoading(true);
+  async function loadCoordinators(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { coordinators: Coordinator[] } }>(
@@ -130,7 +130,7 @@ export default function CoordinatorsPage() {
       await api.post('/api/admin/coordinators', { userId: promoteUserId, coordinatorWing: promoteWing });
       setDialogOpen(false);
       setSuccessMsg('Coordinator assigned successfully.');
-      await Promise.all([loadCoordinators(), loadTeachers()]);
+      await Promise.all([loadCoordinators(true), loadTeachers()]);
     } catch (err) {
       setPromoteError(getErrorMessage(err, 'Failed to assign coordinator.'));
     } finally {
@@ -147,7 +147,7 @@ export default function CoordinatorsPage() {
       await api.post('/api/admin/coordinators', { ...createForm, coordinatorWing: createWing });
       setDialogOpen(false);
       setSuccessMsg('Coordinator created successfully.');
-      await Promise.all([loadCoordinators(), loadTeachers()]);
+      await Promise.all([loadCoordinators(true), loadTeachers()]);
     } catch (err) {
       setCreateError(getErrorMessage(err, 'Failed to create coordinator.'));
     } finally {
@@ -161,7 +161,7 @@ export default function CoordinatorsPage() {
     try {
       await api.delete(`/api/admin/coordinators/${coordinator.id}`);
       setSuccessMsg('Coordinator removed.');
-      await Promise.all([loadCoordinators(), loadTeachers()]);
+      await Promise.all([loadCoordinators(true), loadTeachers()]);
     } catch {
       setError('Failed to remove coordinator.');
     } finally {

@@ -81,8 +81,8 @@ export default function FinanceReportsPage() {
   const [detailReport, setDetailReport] = useState<FinanceReport | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-  async function loadReports() {
-    setLoading(true);
+  async function loadReports(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { reports: FinanceReport[] } }>(
@@ -118,7 +118,7 @@ export default function FinanceReportsPage() {
       });
       setDialogOpen(false);
       setMonthYear('');
-      await loadReports();
+      await loadReports(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to generate report.'));
     } finally {
@@ -130,7 +130,7 @@ export default function FinanceReportsPage() {
     setSubmittingId(report.id);
     try {
       await api.patch(`/api/finance/reports/${report.id}/submit`);
-      await loadReports();
+      await loadReports(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to submit report.'));
     } finally {

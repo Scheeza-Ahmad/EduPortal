@@ -135,6 +135,23 @@
   --spine: var(--brand-spine);
 }
 
+/* A page's content arrives; the sidebar and header stay still. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.page-in {
+  animation: page-in 160ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The toasts' own 400ms is slow next to everything else. */
+  [data-sonner-toast] {
+    transition-duration: 200ms !important;
+  }
+}
+
 /* A hidden chart tooltip must not widen the page on a phone. */
 .recharts-wrapper {
   overflow-x: clip;

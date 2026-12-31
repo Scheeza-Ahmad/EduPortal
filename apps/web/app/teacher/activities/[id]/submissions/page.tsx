@@ -92,8 +92,8 @@ export default function ActivitySubmissionsPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiInsight, setAiInsight] = useState<GradeSuggestion | null>(null);
 
-  async function loadData() {
-    setLoading(true);
+  async function loadData(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const [activityRes, submissionsRes] = await Promise.all([
@@ -155,7 +155,7 @@ export default function ActivitySubmissionsPage() {
         feedback: form.feedback || undefined,
       });
       setDialogOpen(false);
-      await loadData();
+      await loadData(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to save grade.');

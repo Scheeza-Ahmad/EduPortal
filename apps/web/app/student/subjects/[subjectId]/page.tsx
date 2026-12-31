@@ -108,8 +108,8 @@ export default function StudentSubjectPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{
@@ -155,7 +155,7 @@ export default function StudentSubjectPage() {
         textContent: textContent || undefined,
       });
       setDialogOpen(false);
-      await load();
+      await load(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to submit.'));
     } finally {
@@ -179,7 +179,7 @@ export default function StudentSubjectPage() {
         <Card>
           <CardContent className="flex flex-col items-center gap-3 pt-5 text-center">
             <ErrorState message={error} plain />
-            <Button variant="outline" size="sm" onClick={load}>
+            <Button variant="outline" size="sm" onClick={() => load()}>
               Retry
             </Button>
           </CardContent>

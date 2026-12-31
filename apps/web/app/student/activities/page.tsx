@@ -85,8 +85,8 @@ export default function StudentActivitiesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function loadActivities() {
-    setLoading(true);
+  async function loadActivities(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
 
     const params = new URLSearchParams();
@@ -148,7 +148,7 @@ export default function StudentActivitiesPage() {
         textContent: textContent || undefined,
       });
       setDialogOpen(false);
-      await loadActivities();
+      await loadActivities(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to submit.');

@@ -60,8 +60,8 @@ export default function CoordinatorReportsPage() {
   const [submittingAction, setSubmittingAction] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
-  async function loadReports() {
-    setLoading(true);
+  async function loadReports(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const params: Record<string, string> = {};
@@ -99,7 +99,7 @@ export default function CoordinatorReportsPage() {
         action,
       });
       setReviewTarget(null);
-      await loadReports();
+      await loadReports(true);
     } catch (err) {
       setReviewError(getErrorMessage(err, 'Failed to update report.'));
     } finally {

@@ -17,6 +17,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDay, formatMonth } from '@/lib/dates';
 
 interface FeeStructure {
@@ -52,8 +53,8 @@ export default function FeeStructurePage() {
   const [submitting, setSubmitting] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
-  async function loadStructures() {
-    setLoading(true);
+  async function loadStructures(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { byClass: ClassGroup[] } }>(
@@ -114,7 +115,7 @@ export default function FeeStructurePage() {
       setSuccessMsg(
         `Fee structure created — ${res.data.data.studentFeesGenerated} student fee record(s) generated.`
       );
-      await loadStructures();
+      await loadStructures(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to create fee structure.'));
     } finally {
@@ -142,14 +143,14 @@ export default function FeeStructurePage() {
       ) : groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">No fee structures set up yet.</p>
       ) : (
-        <div className="space-y-4">
+        <MotionList className="space-y-4">
           {groups.map((group) => (
             <Card key={group.classNumber}>
               <CardHeader>
                 <CardTitle className="text-base">Class {group.classNumber}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2">
+                <MotionList className="space-y-2">
                   {group.structures.map((s) => (
                     <div
                       key={s.id}
@@ -168,11 +169,11 @@ export default function FeeStructurePage() {
                       </Button>
                     </div>
                   ))}
-                </div>
+                </MotionList>
               </CardContent>
             </Card>
           ))}
-        </div>
+        </MotionList>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

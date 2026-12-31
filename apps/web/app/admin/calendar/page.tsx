@@ -70,8 +70,8 @@ export default function CalendarPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function loadDates() {
-    setLoading(true);
+  async function loadDates(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
 
     const params = new URLSearchParams();
@@ -108,7 +108,7 @@ export default function CalendarPage() {
     try {
       await api.post('/api/admin/calendar', form);
       setDialogOpen(false);
-      await loadDates();
+      await loadDates(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to add calendar entry.');
@@ -121,7 +121,7 @@ export default function CalendarPage() {
     setDeletingId(entry.id);
     try {
       await api.delete(`/api/admin/calendar/${entry.id}`);
-      await loadDates();
+      await loadDates(true);
     } catch {
       setError('Failed to remove calendar entry.');
     } finally {

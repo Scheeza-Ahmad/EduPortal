@@ -13,8 +13,8 @@ import { TimetableSettingsTab } from '@/components/school-settings/TimetableSett
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
 import { Loading } from '@/components/shared/Loading';
+import { SaveButton } from '@/components/shared/SaveButton';
 
 function getErrorMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<{ error?: string }>;
@@ -178,9 +178,9 @@ export default function SchoolSettingsPage() {
                     className="max-w-xs"
                   />
                   <span className="text-sm text-muted-foreground">.edu</span>
-                  <Button size="sm" disabled={domainSaving} onClick={handleSaveDomain}>
-                    {domainSaving ? 'Saving...' : 'Save'}
-                  </Button>
+                  <SaveButton size="sm" onClick={handleSaveDomain} saving={domainSaving} saved={domainError === null}>
+                    Save
+                  </SaveButton>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   e.g. &quot;citygrammar&quot; generates ahmed.khan@citygrammar.edu

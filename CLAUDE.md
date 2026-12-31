@@ -14,7 +14,7 @@
 **GitHub:** Scheeza-Ahmad
 **Mode:** Demo for one school | Free tier only | End-to-end complete build
 **Stage:** Feature build done. Now working through the audit fix phases
-(see phases.txt: Fix Phases 1–8 done, Fix Phase 9 next).
+(see phases.txt: Fix Phases 1–9 done, Fix Phase 10 next).
 
 EduPortal is a full-stack school management portal covering:
 authentication, role-based access, student profiles, timetable,
@@ -129,7 +129,7 @@ tested before the next.
 - [x] Seven bugs from the full test, then the small bugs (see phases.txt)
 - [x] Fix Phase 7 — design foundation
 - [x] Fix Phase 8 — page redesign
-- [ ] Fix Phase 9 — transitions
+- [x] Fix Phase 9 — transitions
 - [ ] Fix Phase 10 — tests, CI, migration baseline, docs
 
 ---
@@ -321,6 +321,12 @@ jobs are listed in jobs/registry.ts.
   (never "Loading..." text), `EmptyState` with a hint, `ErrorState` with retry
 - Dashboards start with a `TodayPanel`: today's most useful thing (its title
   is the page's h1)
+- Motion: nothing slower than 250ms, and nothing at all under
+  prefers-reduced-motion (`prefersReducedMotion()` for motion made in JS).
+  Page change = `template.tsx` in each portal; rows in `TableBody` and cards in
+  `MotionList` animate by themselves; settings forms save with `SaveButton`
+- After a change, reload a list quietly (`await load(true)`), so it updates in
+  place instead of turning into a skeleton
 - No emoji in the UI or in emails: lucide icons
 - Emails: every value put into HTML goes through `escapeHtml` /
   the `emailTemplate.ts` helpers
@@ -363,7 +369,8 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] Seven bugs from the full test fixed, and the small bugs after them
 - [x] Fix Phase 7 — design foundation: tokens, shared shell, fonts, a11y, phones
 - [x] Fix Phase 8 — page redesign: login, dashboards, charts, icons, dates
-- [ ] Fix Phase 9 — transitions & motion (next)
+- [x] Fix Phase 9 — transitions & motion
+- [ ] Fix Phase 10 — tests, CI, migration baseline, docs (next)
 
 ---
 

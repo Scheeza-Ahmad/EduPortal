@@ -46,8 +46,8 @@ export default function BackupPage() {
   const [lastBackup, setLastBackup] = useState<BackupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadHistory() {
-    setLoading(true);
+  async function loadHistory(quiet = false) {
+    if (!quiet) setLoading(true);
     try {
       const res = await api.get<{
         success: boolean;
@@ -74,7 +74,7 @@ export default function BackupPage() {
       const res = await api.post<{ success: boolean; data: BackupResult }>('/api/super/backup');
       setLastBackup(res.data.data);
       setMessage(`Backup saved: ${res.data.data.fileName} (${formatBytes(res.data.data.bytes)}, ${res.data.data.totalRows} rows).`);
-      await loadHistory();
+      await loadHistory(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setError(axiosErr.response?.data?.error ?? 'Backup failed. No file was saved.');

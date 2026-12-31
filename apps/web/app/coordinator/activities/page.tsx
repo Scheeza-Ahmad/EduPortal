@@ -122,8 +122,8 @@ export default function CoordinatorActivitiesPage() {
     }
   }
 
-  async function loadActivities() {
-    setLoading(true);
+  async function loadActivities(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { activities: Activity[] } }>(
@@ -220,7 +220,7 @@ export default function CoordinatorActivitiesPage() {
         await api.post('/api/teacher/activities', payload);
       }
       setDialogOpen(false);
-      await loadActivities();
+      await loadActivities(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to save activity.');
@@ -233,7 +233,7 @@ export default function CoordinatorActivitiesPage() {
     setActionId(activity.id);
     try {
       await api.post(`/api/teacher/activities/${activity.id}/publish`);
-      await loadActivities();
+      await loadActivities(true);
     } catch {
       setError('Failed to publish activity.');
     } finally {
@@ -245,7 +245,7 @@ export default function CoordinatorActivitiesPage() {
     setActionId(activity.id);
     try {
       await api.delete(`/api/teacher/activities/${activity.id}`);
-      await loadActivities();
+      await loadActivities(true);
     } catch {
       setError('Failed to delete activity.');
     } finally {

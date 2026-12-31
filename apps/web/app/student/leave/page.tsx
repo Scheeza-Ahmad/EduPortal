@@ -59,8 +59,8 @@ export default function StudentLeavePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { requests: LeaveRow[] } }>('/api/student/leave-requests');
@@ -90,7 +90,7 @@ export default function StudentLeavePage() {
       // For a single day the last day can stay empty.
       await api.post('/api/student/leave-request', { ...form, toDate: form.toDate || form.fromDate });
       setDialogOpen(false);
-      await load();
+      await load(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to send the leave request.'));
     } finally {

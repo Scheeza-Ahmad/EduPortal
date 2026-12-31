@@ -27,6 +27,7 @@ import {
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDateTime } from '@/lib/dates';
 
 interface ClassOption {
@@ -96,8 +97,8 @@ export default function TeacherAnnouncementsPage() {
     }
   }
 
-  async function loadAnnouncements() {
-    setLoading(true);
+  async function loadAnnouncements(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { announcements: Announcement[] } }>(
@@ -166,7 +167,7 @@ export default function TeacherAnnouncementsPage() {
         subjectId: form.audience === 'my_subject_students' ? form.subjectId || undefined : undefined,
       });
       setDialogOpen(false);
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch (err) {
       const axiosErr = err as AxiosError<{ error?: string }>;
       setFormError(axiosErr.response?.data?.error ?? 'Failed to post announcement.');
@@ -179,7 +180,7 @@ export default function TeacherAnnouncementsPage() {
     setDeletingId(announcement.id);
     try {
       await api.delete(`/api/teacher/announcements/${announcement.id}`);
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch {
       setError('Failed to delete announcement.');
     } finally {
@@ -203,7 +204,7 @@ export default function TeacherAnnouncementsPage() {
       ) : announcements.length === 0 ? (
         <EmptyState title="No announcements for your classes yet" hint="Use Add Announcement to write to one of your classes." />
       ) : (
-        <div className="space-y-3">
+        <MotionList className="space-y-3">
           {announcements.map((a) => (
             <Card key={a.id}>
               <CardHeader className="flex-row items-start justify-between space-y-0 pb-2">
@@ -236,7 +237,7 @@ export default function TeacherAnnouncementsPage() {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </MotionList>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

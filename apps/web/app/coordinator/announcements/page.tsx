@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Loading } from '@/components/shared/Loading';
 import { ErrorState } from '@/components/shared/ErrorState';
+import { MotionList } from '@/components/shared/MotionList';
 import { formatDateTime } from '@/lib/dates';
 
 type Audience = 'wing_teachers' | 'wing_students' | 'school_wide';
@@ -48,8 +49,8 @@ export default function CoordinatorAnnouncementsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function loadAnnouncements() {
-    setLoading(true);
+  async function loadAnnouncements(quiet = false) {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await api.get<{ success: boolean; data: { announcements: Announcement[] } }>(
@@ -80,7 +81,7 @@ export default function CoordinatorAnnouncementsPage() {
       });
       setTitle('');
       setBody('');
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to post announcement.'));
     } finally {
@@ -92,7 +93,7 @@ export default function CoordinatorAnnouncementsPage() {
     setDeletingId(id);
     try {
       await api.delete(`/api/coordinator/announcements/${id}`);
-      await loadAnnouncements();
+      await loadAnnouncements(true);
     } catch {
       setError('Failed to delete announcement.');
     } finally {
@@ -162,7 +163,7 @@ export default function CoordinatorAnnouncementsPage() {
       ) : announcements.length === 0 ? (
         <p className="text-sm text-muted-foreground">No announcements yet.</p>
       ) : (
-        <div className="space-y-3">
+        <MotionList className="space-y-3">
           {announcements.map((a) => (
             <Card key={a.id}>
               <CardContent className="flex items-start justify-between gap-4 pt-5">
@@ -184,7 +185,7 @@ export default function CoordinatorAnnouncementsPage() {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </MotionList>
       )}
     </div>
   );
