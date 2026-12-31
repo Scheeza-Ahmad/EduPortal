@@ -821,7 +821,7 @@ ROLE BUILD ORDER
   +  Coordinator     (built, extra)
   +  Finance         (built, extra)
 
-  Next: AUDIT FIX PHASES 1–10  ← CURRENT (Fix Phase 8 next)
+  Audit fix phases 1–10: done. Next: first deploy (docs/DEPLOYMENT.md)
 
 ================================================================
 END OF FILE

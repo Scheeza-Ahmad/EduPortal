@@ -37,8 +37,9 @@ export interface ReportCardData {
     presentDays: number;
     percentage: number;
   };
-  overallPercentage: number;
-  overallGrade: string;
+  /** null until the student has graded work: nothing graded is not an "F". */
+  overallPercentage: number | null;
+  overallGrade: string | null;
   generatedAt: string;
 }
 
@@ -108,7 +109,7 @@ export async function buildReportCard(schoolId: string, studentUserId: string): 
   const overallPercentage =
     subjects.length > 0
       ? Math.round((subjects.reduce((sum, s) => sum + s.percentage, 0) / subjects.length) * 10) / 10
-      : 0;
+      : null;
 
   const totalDays = attendanceRecords.length;
   const presentDays = attendanceRecords.filter((a) => didAttend(a.status)).length;
@@ -133,7 +134,7 @@ export async function buildReportCard(schoolId: string, studentUserId: string): 
       percentage: totalDays > 0 ? Math.round((presentDays / totalDays) * 1000) / 10 : 0,
     },
     overallPercentage,
-    overallGrade: calculateGrade(overallPercentage),
+    overallGrade: overallPercentage === null ? null : calculateGrade(overallPercentage),
     generatedAt: new Date().toISOString(),
   };
 }

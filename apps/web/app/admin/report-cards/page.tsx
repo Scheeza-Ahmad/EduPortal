@@ -262,8 +262,9 @@ export default function ReportCardsPage() {
               <CardTitle className="text-base">Attendance</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Total Days: {report.attendance.totalDays} · Present: {report.attendance.presentDays} · Rate:{' '}
-              {report.attendance.percentage}%
+              {report.attendance.totalDays === 0
+                ? 'No attendance marked yet.'
+                : `Total Days: ${report.attendance.totalDays} · Present: ${report.attendance.presentDays} · Rate: ${report.attendance.percentage}%`}
             </CardContent>
           </Card>
         </>

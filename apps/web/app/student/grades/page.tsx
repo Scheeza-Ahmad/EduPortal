@@ -98,12 +98,12 @@ export default function StudentGradesPage() {
           <CardTitle className="text-base">Grade Card</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Overall percentage:{' '}
-            <span className="text-lg font-semibold text-foreground">
-              {gradeCard?.overallPercentage ?? 0}%
-            </span>
-          </p>
+          {gradeCard && gradeCard.overallPercentage !== null && (
+            <p className="text-sm text-muted-foreground">
+              Overall percentage:{' '}
+              <span className="text-lg font-semibold text-foreground">{gradeCard.overallPercentage}%</span>
+            </p>
+          )}
 
           {!gradeCard || gradeCard.subjects.length === 0 ? (
             <p className="text-sm text-muted-foreground">No graded work yet.</p>

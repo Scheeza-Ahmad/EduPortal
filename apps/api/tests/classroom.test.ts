@@ -54,6 +54,17 @@ describe('attendance', () => {
   });
 });
 
+describe('report card without grades', () => {
+  it('has no overall grade, instead of an F', async () => {
+    const own = await student.get('/api/student/grade-card').expect(200);
+    const admin = await signIn(a.admin);
+    const office = await admin.get(`/api/admin/report-cards/${a.student.id}`).expect(200);
+    for (const card of [own.body.data, office.body.data]) {
+      expect(card).toMatchObject({ subjects: [], overallPercentage: null, overallGrade: null });
+    }
+  });
+});
+
 describe('homework', () => {
   it('goes from the teacher to the student and back with a grade', async () => {
     const id = await createActivity();
@@ -72,6 +83,8 @@ describe('homework', () => {
 
     const grades = await student.get('/api/student/grades').expect(200);
     expect(JSON.stringify(grades.body)).toContain('Fractions');
+    const card = await student.get('/api/student/grade-card').expect(200);
+    expect(card.body.data).toMatchObject({ overallPercentage: 90, overallGrade: 'A+' });
     expect(await prisma.notification.count({ where: { userId: a.student.id, type: 'GRADED' } })).toBe(1);
   });
 

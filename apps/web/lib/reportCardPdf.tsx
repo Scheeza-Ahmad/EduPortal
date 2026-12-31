@@ -1,4 +1,5 @@
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
+import { formatDay } from '@/lib/dates';
 
 export interface ReportCardActivity {
   title: string;
@@ -22,8 +23,9 @@ export interface ReportCardData {
   school: { name: string; address: string | null; principalName: string | null };
   subjects: ReportCardSubject[];
   attendance: { totalDays: number; presentDays: number; percentage: number };
-  overallPercentage: number;
-  overallGrade: string;
+  /** null until the student has graded work. */
+  overallPercentage: number | null;
+  overallGrade: string | null;
   generatedAt: string;
 }
 
@@ -84,52 +86,58 @@ export function ReportCardPdfDocument({ student, school, subjects, attendance, o
         </View>
         <View style={styles.row}>
           <Text style={styles.label}>Generated:</Text>
-          <Text style={styles.value}>
-            {new Date(generatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-          </Text>
+          <Text style={styles.value}>{formatDay(generatedAt)}</Text>
         </View>
 
         <View style={styles.divider} />
 
         <Text style={styles.sectionTitle}>ACADEMIC PERFORMANCE</Text>
-        <View style={styles.table}>
-          <View style={styles.tableRow}>
-            <Text style={styles.th}>Subject</Text>
-            <Text style={styles.th}>Total</Text>
-            <Text style={styles.th}>Obtained</Text>
-            <Text style={styles.th}>%</Text>
-            <Text style={styles.th}>Grade</Text>
-          </View>
-          {subjects.map((s) => (
-            <View key={s.subjectName} style={styles.tableRow}>
-              <Text style={styles.td}>{s.subjectName}</Text>
-              <Text style={styles.td}>{s.totalMarks}</Text>
-              <Text style={styles.td}>{s.obtainedMarks}</Text>
-              <Text style={styles.td}>{s.percentage}%</Text>
-              <Text style={styles.td}>{s.grade}</Text>
+        {overallPercentage === null ? (
+          <Text>No grades yet.</Text>
+        ) : (
+          <View style={styles.table}>
+            <View style={styles.tableRow}>
+              <Text style={styles.th}>Subject</Text>
+              <Text style={styles.th}>Total</Text>
+              <Text style={styles.th}>Obtained</Text>
+              <Text style={styles.th}>%</Text>
+              <Text style={styles.th}>Grade</Text>
             </View>
-          ))}
-          <View style={[styles.tableRow, styles.totalRow]}>
-            <Text style={[styles.td, { fontWeight: 700 }]}>OVERALL</Text>
-            <Text style={[styles.td, { fontWeight: 700 }]}>
-              {subjects.reduce((sum, s) => sum + s.totalMarks, 0)}
-            </Text>
-            <Text style={[styles.td, { fontWeight: 700 }]}>
-              {subjects.reduce((sum, s) => sum + s.obtainedMarks, 0)}
-            </Text>
-            <Text style={[styles.td, { fontWeight: 700 }]}>{overallPercentage}%</Text>
-            <Text style={[styles.td, { fontWeight: 700 }]}>{overallGrade}</Text>
+            {subjects.map((s) => (
+              <View key={s.subjectName} style={styles.tableRow}>
+                <Text style={styles.td}>{s.subjectName}</Text>
+                <Text style={styles.td}>{s.totalMarks}</Text>
+                <Text style={styles.td}>{s.obtainedMarks}</Text>
+                <Text style={styles.td}>{s.percentage}%</Text>
+                <Text style={styles.td}>{s.grade}</Text>
+              </View>
+            ))}
+            <View style={[styles.tableRow, styles.totalRow]}>
+              <Text style={[styles.td, { fontWeight: 700 }]}>OVERALL</Text>
+              <Text style={[styles.td, { fontWeight: 700 }]}>
+                {subjects.reduce((sum, s) => sum + s.totalMarks, 0)}
+              </Text>
+              <Text style={[styles.td, { fontWeight: 700 }]}>
+                {subjects.reduce((sum, s) => sum + s.obtainedMarks, 0)}
+              </Text>
+              <Text style={[styles.td, { fontWeight: 700 }]}>{overallPercentage}%</Text>
+              <Text style={[styles.td, { fontWeight: 700 }]}>{overallGrade}</Text>
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.divider} />
 
         <Text style={styles.sectionTitle}>ATTENDANCE</Text>
         <View style={styles.row}>
-          <Text>
-            Total Days: {attendance.totalDays}  Present: {attendance.presentDays}  Rate:{' '}
-            {attendance.percentage}%
-          </Text>
+          {attendance.totalDays === 0 ? (
+            <Text>No attendance marked yet.</Text>
+          ) : (
+            <Text>
+              Total Days: {attendance.totalDays}  Present: {attendance.presentDays}  Rate:{' '}
+              {attendance.percentage}%
+            </Text>
+          )}
         </View>
 
         <View style={styles.divider} />
