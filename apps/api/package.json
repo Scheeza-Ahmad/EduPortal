@@ -2,7 +2,7 @@
   "name": "api",
   "private": true,
   "version": "0.1.0",
-  "main": "dist/index.js",
+  "main": "dist/app.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "prisma generate && tsc",
@@ -13,11 +13,13 @@
     "prisma:migrate": "prisma migrate dev",
     "seed": "ts-node prisma/seed.ts",
     "test": "jest",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:deploy": "prisma migrate deploy",
+    "migrate:vercel": "ts-node scripts/migrate-vercel.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",
-    "bcryptjs": "^2.4.3",
+    "@vercel/functions": "^4.0.10",
+    "bcrypt": "^6.0.0",
     "cloudinary": "^2.4.0",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
@@ -34,7 +36,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
+    "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

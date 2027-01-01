@@ -1,9 +1,11 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { inBackground } from '../utils/background';
+import { clearCount, countUp } from '../utils/counters';
 import { prisma } from '../utils/prisma';
 import { send } from '../utils/response';
 import { sendEmail } from '../utils/mailer';
@@ -24,30 +26,16 @@ const OTP_EXPIRY_MINUTES = 10;
 // loser of that race is not an attack. Reuse later than this is.
 const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
-// Failed-login tracker, keyed by IP. In-memory — resets on server restart,
-// which is fine for a brute-force *alert*, not a hard security boundary.
-const failedLoginAttempts = new Map<string, { count: number; firstAttempt: Date }>();
 const SUSPICIOUS_LOGIN_THRESHOLD = 3;
 const FAILED_ATTEMPT_WINDOW_MS = 15 * 60 * 1000; // matches the rate limiter window
 
-function recordFailedLogin(ip: string, attemptedEmail: string): void {
-  const now = new Date();
-  const existing = failedLoginAttempts.get(ip);
-
-  if (!existing || now.getTime() - existing.firstAttempt.getTime() > FAILED_ATTEMPT_WINDOW_MS) {
-    failedLoginAttempts.set(ip, { count: 1, firstAttempt: now });
-    return;
-  }
-
-  existing.count += 1;
-
-  if (existing.count >= SUSPICIOUS_LOGIN_THRESHOLD) {
-    const attempts = existing.count;
-    failedLoginAttempts.delete(ip); // reset counter after alerting
-    sendSuspiciousLoginAlert(ip, attemptedEmail, attempts).catch((err) =>
-      console.warn('[suspiciousLogin] Alert failed:', err)
-    );
-  }
+/** Warns the super admins after every 3 failed logins from one IP. */
+async function recordFailedLogin(ip: string, attemptedEmail: string): Promise<void> {
+  const key = `failed-login-alert|${ip}`;
+  const { hits } = await countUp(key, FAILED_ATTEMPT_WINDOW_MS);
+  if (hits < SUSPICIOUS_LOGIN_THRESHOLD) return;
+  await clearCount(key);
+  await sendSuspiciousLoginAlert(ip, attemptedEmail, hits);
 }
 
 function hashToken(raw: string): string {
@@ -73,18 +61,14 @@ function signRefreshToken(userId: string): string {
 
 type SameSite = 'strict' | 'lax' | 'none';
 
-// In production the frontend (Vercel) and API (Railway) are usually on
-// different sites, and a SameSite=Strict/Lax cookie is never sent on a
-// cross-site fetch — /refresh would always fail and every page reload would
-// log the user out. So production defaults to SameSite=None (which browsers
-// only accept together with Secure). Locally both run on `localhost`, which
-// is same-site, so Strict works and doesn't need HTTPS.
-// COOKIE_SAMESITE overrides this, e.g. `strict` once the app and API share
-// one domain (app.school.pk + api.school.pk).
+// The website and API share one address (and locally both are `localhost`), so
+// the cookie never has to cross sites. If they are ever put on two different
+// sites, COOKIE_SAMESITE=none is needed: without it /refresh would fail and
+// every page reload would log the user out.
 function cookieSameSite(): SameSite {
   const override = process.env.COOKIE_SAMESITE?.toLowerCase();
   if (override === 'strict' || override === 'lax' || override === 'none') return override;
-  return process.env.NODE_ENV === 'production' ? 'none' : 'strict';
+  return 'strict';
 }
 
 function baseCookieOptions() {
@@ -188,7 +172,7 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   if (!user || !user.isActive || !passwordMatches) {
     // req.ip is the real client IP once `trust proxy` is set (see app.ts).
-    recordFailedLogin(req.ip ?? 'unknown', email);
+    inBackground(recordFailedLogin(req.ip ?? 'unknown', email), 'suspiciousLogin');
     send(res, 401, undefined, 'Invalid credentials');
     return;
   }

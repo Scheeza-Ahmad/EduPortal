@@ -74,7 +74,7 @@ interface GradeSuggestion {
 }
 
 export default function ActivitySubmissionsPage() {
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>()!;
   const activityId = params.id;
 
   const [activity, setActivity] = useState<ActivityDetail | null>(null);

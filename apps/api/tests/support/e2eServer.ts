@@ -1,12 +1,14 @@
 /**
- * The API for the browser tests (apps/e2e): on a temporary database with the
- * seeded super admin and one school. Playwright starts and stops it.
+ * The built website with the API inside it, for the browser tests (apps/e2e):
+ * on a temporary database with the seeded super admin and one school.
+ * Playwright starts and stops it.
  */
-import { execFileSync } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import path from 'path';
 import { startTestDatabase, testEnvironment } from './database';
 
 const API_ROOT = path.resolve(__dirname, '../..');
+const WEB_ROOT = path.resolve(API_ROOT, '../web');
 
 async function main(): Promise<void> {
   const database = await startTestDatabase();
@@ -25,7 +27,6 @@ async function main(): Promise<void> {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { createSchool } = require('./school') as typeof import('./school');
   const { prisma } = require('../../src/utils/prisma') as typeof import('../../src/utils/prisma');
-  const { app } = require('../../src/app') as typeof import('../../src/app');
   /* eslint-enable @typescript-eslint/no-require-imports */
 
   const { admin, teacher, coordinator, finance, student } = await createSchool('Al Noor Public School');
@@ -34,9 +35,20 @@ async function main(): Promise<void> {
     await prisma.user.update({ where: { id: user.id }, data: { email: `${name}@e2e.test` } });
   }
 
-  app.listen(Number(env.PORT), () => console.log(`Test API listening on port ${env.PORT}`));
+  await prisma.$disconnect();
 
-  const stop = () => void database.stop().finally(() => process.exit(0));
+  const next = require.resolve('next/dist/bin/next', { paths: [WEB_ROOT] });
+  const site = spawn(process.execPath, [next, 'start', '-p', env.PORT], {
+    cwd: WEB_ROOT,
+    stdio: 'inherit',
+    env: { ...process.env, NODE_ENV: 'production' },
+  });
+
+  const stop = () => {
+    site.kill();
+    void database.stop().finally(() => process.exit(0));
+  };
+  site.on('exit', stop);
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
 }

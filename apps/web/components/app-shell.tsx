@@ -77,7 +77,7 @@ const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLa
 /** The register's index: the page you are on is a paper tab that runs into
  * the page itself. */
 function NavList({ home, items, joined }: { home: string; items: NavItem[]; joined: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const { language } = useLanguage();
   // The clicked tab is marked at once, before the new page has loaded.
   const [pendingHref, setPendingHref] = useState<string | null>(null);

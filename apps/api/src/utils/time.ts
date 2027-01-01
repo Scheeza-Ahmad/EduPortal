@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * The school runs on Pakistan time (UTC+5, no daylight saving), but the
- * server (Railway) runs on UTC — "today" computed with plain `new Date()` +
+ * server runs on UTC — "today" computed with plain `new Date()` +
  * `setHours(0,0,0,0)` is UTC's today, 5 hours off. Everything that means "a
  * school day" goes through these helpers instead.
  *

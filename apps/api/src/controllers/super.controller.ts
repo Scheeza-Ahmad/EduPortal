@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma';
 import { addDays, dateString, parseDateOnly, pktDateKey, pktDayStart, pktMonthStart, SCHOOL_TIMEZONE } from '../utils/time';

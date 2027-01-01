@@ -864,3 +864,13 @@ model ConsentResponse {
   @@unique([consentFormId, studentId])
   @@index([consentFormId])
 }
+
+/// Short-lived counts shared by every copy of the API: wrong sign-ins, and
+/// which hourly jobs already ran. See src/utils/counters.ts.
+model Counter {
+  id      String   @id
+  hits    Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

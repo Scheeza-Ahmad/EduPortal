@@ -53,7 +53,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function TeacherClassDetailPage() {
-  const params = useParams<{ classId: string }>();
+  const params = useParams<{ classId: string }>()!;
   const classId = params.classId;
 
   const [data, setData] = useState<ClassDetail | null>(null);

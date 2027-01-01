@@ -40,13 +40,13 @@ free-tier infrastructure.
 | Data fetching  | SWR + Axios                                | Global cache config        |
 | Charts         | Recharts (lazy-loaded)                     | —                          |
 | PDF            | `@react-pdf/renderer` (lazy-loaded)        | Report cards, fee receipts |
-| Backend        | Node.js + Express + TypeScript             | Railway free tier          |
+| Backend        | Node.js + Express + TypeScript             | Vercel, inside the website |
 | ORM            | Prisma                                     | —                          |
 | Database       | PostgreSQL via Supabase                    | 500 MB free                |
 | Auth           | JWT (access + refresh) + bcrypt (12 rounds)| httpOnly refresh cookie    |
 | File storage   | Cloudinary                                 | 25 GB free                 |
 | Email          | Resend                                     | 3,000/month free           |
-| Cron           | node-cron (in-process on the API server)   | —                          |
+| Cron           | Supabase `pg_cron` calls the API hourly    | node-cron in development   |
 | Validation     | Zod                                        | Every request body         |
 | Security       | Helmet, `express-rate-limit`, CORS whitelist | —                        |
 
@@ -221,7 +221,7 @@ npm run dev:web                       # http://localhost:3000
 |----------------------|----------------------------------------|
 | `npm run dev:web`     | Start the Next.js dev server          |
 | `npm run dev:api`     | Start the Express dev server          |
-| `npm run build:web`   | Production build — frontend          |
+| `npm run build:web`   | Production build — website with API  |
 | `npm run build:api`   | Compile TypeScript — backend         |
 | `npm run typecheck`   | `tsc --noEmit` across all workspaces  |
 | `npm run lint`        | Lint across all workspaces            |
@@ -299,8 +299,7 @@ count of every table with the backup.
 
 | Piece      | Host      | Tier              |
 |------------|-----------|-------------------|
-| Frontend   | Vercel    | Free              |
-| Backend    | Railway   | Free ($5 credit)  |
+| Frontend + API | Vercel | Free             |
 | Database   | Supabase  | Free (500 MB)     |
 | CI/CD      | GitHub Actions | Free         |
 

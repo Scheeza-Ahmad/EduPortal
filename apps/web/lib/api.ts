@@ -1,12 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { API_BASE_URL } from './api-url';
 import { AuthUser, useAuthStore } from './store';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true, // send the httpOnly refresh-token cookie
-  timeout: 30000, // generous enough to ride out a Supabase/Railway cold start
+  timeout: 30000, // generous enough to ride out a cold start
 });
 
 api.interceptors.request.use((config) => {
@@ -71,7 +70,7 @@ api.interceptors.response.use(
     }
 
     // Transient failures (cold-start timeouts, connection resets, 5xx) — retry
-    // once after a short delay before giving up, so a slow Supabase/Railway
+    // once after a short delay before giving up, so a slow
     // wake-up doesn't surface as a hard error on the first request.
     // Only reads are retried. A POST/PATCH/DELETE that timed out may already
     // have been applied on the server (e.g. a fee payment), so sending it
@@ -135,8 +134,16 @@ api.interceptors.response.use(
 // so this unwraps straight to the `data` payload callers actually want.
 export const fetcher = (url: string) => api.get(url).then((res) => res.data.data);
 
+// Same limit as the server (api/src/utils/uploadPolicy.ts). Checked here too,
+// because the host cuts off a bigger request before our server can explain it.
+const MAX_UPLOAD_MB = 4;
+export class FileTooLargeError extends Error {}
+
 /** Uploads a file to Cloudinary via the backend and returns its URL. */
 export async function uploadFile(file: File): Promise<string> {
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+    throw new FileTooLargeError(`File is too large. The limit is ${MAX_UPLOAD_MB} MB.`);
+  }
   const formData = new FormData();
   formData.append('file', file);
   const res = await api.post<{ success: boolean; data: { url: string } }>('/api/upload', formData, {

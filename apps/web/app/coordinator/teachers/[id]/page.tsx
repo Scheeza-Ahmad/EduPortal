@@ -51,7 +51,7 @@ function monthKey(dateStr: string): string {
 }
 
 export default function CoordinatorTeacherDetailPage() {
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>()!;
   const [data, setData] = useState<TeacherDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

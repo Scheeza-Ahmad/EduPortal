@@ -29,7 +29,7 @@ export interface BackupFile {
 export async function buildBackupFile(now: Date = new Date()): Promise<BackupFile> {
   const tables = await prisma.$queryRaw<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations'
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT IN ('_prisma_migrations', 'Counter')
     ORDER BY table_name`;
 
   const counts: Record<string, number> = {};

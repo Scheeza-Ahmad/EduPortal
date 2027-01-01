@@ -4,12 +4,15 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run build:api && next build",
+    "build:api": "npm run build --prefix ../api",
+    "build:vercel": "npm run build:api && npm run migrate:vercel --prefix ../api && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "api": "0.1.0",
     "@radix-ui/react-alert-dialog": "^1.1.23",
     "@radix-ui/react-checkbox": "^1.3.11",
     "@radix-ui/react-dialog": "^1.1.23",

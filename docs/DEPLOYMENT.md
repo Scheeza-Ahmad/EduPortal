@@ -1,7 +1,8 @@
 # Deployment checklist
 
-Website on Vercel, API on Railway, database on Supabase. Do the steps in this
-order: each one needs a value from the step before.
+The website **and** the API run on Vercel, as one project on one address. The
+database is on Supabase, which also starts the hourly jobs. Do the steps in this
+order.
 
 ## 1. Database (Supabase)
 
@@ -34,46 +35,57 @@ This only writes one line in Prisma's own `_prisma_migrations` table. Never
 run `migrate deploy` on this database before it: the deploy would fail,
 because the tables exist.
 
-## 2. API (Railway)
+## 2. Website and API (Vercel)
+
+The Express API (`apps/api`) is compiled first and then served by
+`apps/web/pages/api/[...path].js`, under `/api`. `apps/web/vercel.json` sets the
+build command and the region (Tokyo, next to the database).
 
 | Setting | Value |
 |---|---|
-| Root directory | the repository root (it is one npm workspace) |
-| Build command | `npm run build:api` |
-| Pre-deploy command | `sh -c 'DATABASE_URL="$MIGRATE_DATABASE_URL" npm run prisma:deploy --workspace=api'` |
-| Start command | `npm run start --workspace=api` |
-| Health check path | `/health` |
-| Replicas | 1, and no sleeping: the cron jobs run inside the server |
+| Root directory | `apps/web`, with "Include files outside the root directory" on |
+| Node.js version | 22 or later |
+| Build, install, output | leave the defaults |
 
-Variables:
+Every production build first applies new migrations to the real database
+(`npm run migrate:vercel`). Preview builds don't touch it.
+
+Variables, for **Production**:
 
 | Name | Value |
 |---|---|
-| `NODE_ENV` | `production` |
-| `DATABASE_URL` | Supabase, port 6543 |
+| `DATABASE_URL` | Supabase, port 6543, with `pgbouncer=true&connection_limit=5` |
 | `MIGRATE_DATABASE_URL` | Supabase, port 5432 |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | two different long random values: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CRON_SECRET` | three different long random values: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES` | `15m`, `7d` |
-| `FRONTEND_URL` | the website's address, `https://`, no `/` at the end. Every other origin is refused |
+| `FRONTEND_URL` | the site's own address, `https://`, no `/` at the end. Every other origin is refused |
 | `TRUST_PROXY` | `1`. Without it all users share one rate limit |
-| `COOKIE_SAMESITE` | empty while the website and API are on different domains. `strict` once they share one (`app.school.pk`, `api.school.pk`) |
 | `CLOUDINARY_*` | from the Cloudinary dashboard (uploads and backups) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | from Resend. Until your domain is verified there, email only reaches your own address |
 
-`PORT` is set by Railway. The cron jobs use Pakistan time by themselves, so
-the server's time zone does not matter.
+Don't set `NEXT_PUBLIC_API_URL`: without it the site uses its own address.
 
-## 3. Website (Vercel)
+What is different from a server that is always on:
 
-| Setting | Value |
-|---|---|
-| Root directory | `apps/web` |
-| Framework | Next.js (build and install commands: leave the defaults) |
-| Node.js version | 22 |
-| `NEXT_PUBLIC_API_URL` | the API's address, `https://`, no `/` at the end |
+- Several copies of the API can run at once, so counts that protect an account
+  (wrong sign-ins) are in the `Counter` table and not in memory. Only the
+  general limit of 1000 requests per user is counted per copy.
+- A switched-off account can keep working for up to 30 seconds on another copy.
+- Work after the answer needs `inBackground()` (`utils/background.ts`).
+- A request can be 4.5 MB at most, so an uploaded file can be 4 MB.
 
-`NEXT_PUBLIC_API_URL` is built into the site: after changing it, redeploy.
-Then check that `FRONTEND_URL` on Railway is exactly this site's address.
+## 3. Hourly jobs (Supabase)
+
+Nothing on Vercel is always on, so the database calls the site every hour and
+the site runs the jobs that are due. Once, from `apps/api`, with
+`MIGRATE_DATABASE_URL` and `CRON_SECRET` set to the values from step 2:
+
+```bash
+npx ts-node scripts/schedule-jobs.ts https://<site>
+```
+
+To see the last calls: `select * from net._http_response order by created desc limit 5;`
+(202 = started). Run the script again after changing the address or the secret.
 
 ## 4. GitHub
 
@@ -84,18 +96,13 @@ Then check that `FRONTEND_URL` on Railway is exactly this site's address.
 
 ## 5. After the first deploy
 
-- [ ] `https://<api>/health` answers `{"success":true,...}`
-- [ ] Sign in, then reload the page: still signed in (the cookie works across
-      the two sites)
+- [ ] `https://<site>/api/health` answers `{"success":true,...}`
+- [ ] Sign in, then reload the page: still signed in
 - [ ] Each role signs in and lands in its own portal
 - [ ] Upload a school logo (Cloudinary)
 - [ ] "Forgot password?" sends an email (Resend)
 - [ ] Super admin > Backup > **Back up now** says it is saved
 - [ ] Change the seeded super admin password
-
-**Safari and iPhones** block cookies from another site. While the website and
-API are on `vercel.app` and `railway.app`, those users have to sign in again
-after every reload. One shared domain (step 2, `COOKIE_SAMESITE`) fixes it.
 
 ## Changing the database later
 
@@ -103,8 +110,8 @@ after every reload. One shared domain (step 2, `COOKIE_SAMESITE`) fixes it.
 2. With `DATABASE_URL` pointing at a **local** database, run
    `npm run prisma:migrate --workspace=api -- --name what_changed`. It writes a
    new folder in `prisma/migrations`: commit it.
-3. Push. CI checks that the migrations match the schema, and Railway applies
-   them before the new version starts.
+3. Push. CI checks that the migrations match the schema, and the production build
+   applies them before the new version goes live.
 
 No more `prisma db push` on the real database: it changes tables without
 leaving a migration behind.

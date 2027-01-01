@@ -16,6 +16,7 @@ import teacherRoutes from './routes/teacher';
 import studentRoutes from './routes/student';
 import financeRoutes from './routes/finance';
 import coordinatorRoutes from './routes/coordinator';
+import jobRoutes from './routes/jobs';
 import uploadRoutes from './routes/upload';
 import notificationRoutes from './routes/notifications';
 import { globalLimiter } from './middleware/rateLimits';
@@ -25,10 +26,10 @@ import { decimalJsonReplacer } from './utils/money';
 /** The API without a port or cron jobs, so the tests can use it too. */
 export const app = express();
 
-// On Railway every request reaches us through its proxy, so without this
+// The host (Vercel) passes every request on through its proxy, so without this
 // req.ip is the proxy's address and every rate limit is shared by all users
 // at once. TRUST_PROXY is the number of proxy hops in front of the app
-// (Railway: 1). Only enabled in production: with no proxy in front, trusting
+// (Vercel: 1). Only enabled in production: with no proxy in front, trusting
 // X-Forwarded-For would let any client fake its IP and dodge the limits.
 if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
@@ -46,13 +47,13 @@ app.use(express.json({ limit: '1mb' })); // a student list pasted as CSV can pas
 // Money columns are DECIMAL; send them to the web app as numbers.
 app.set('json replacer', decimalJsonReplacer);
 
-app.get('/health', (req, res) => {
+app.get(['/health', '/api/health'], (req, res) => {
   res.status(200).json({ success: true, data: { status: 'ok' } });
 });
 
-// Lightweight keep-alive target for the frontend's periodic ping — avoids a
-// Railway cold start between requests during a quiet session.
-app.get('/ping', (req, res) => {
+// Lightweight target for the website's periodic ping: keeps the API awake
+// between requests during a quiet session.
+app.get('/api/ping', (req, res) => {
   res.status(200).send('pong');
 });
 
@@ -68,6 +69,7 @@ app.use('/api/finance', financeRoutes);
 app.use('/api/coordinator', coordinatorRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/jobs', jobRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

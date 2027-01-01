@@ -30,16 +30,16 @@ receipts) and smart automations — all on free tier hosting.
 |--------------|------------------------------------------------|--------------------|
 | Frontend     | Next.js 16 (App Router), React 19 + TypeScript | Vercel free        |
 | Styling      | Tailwind CSS + shadcn/ui                       | —                  |
-| Backend      | Node.js + Express + TypeScript                 | Railway $5 credit  |
+| Backend      | Node.js + Express + TypeScript, inside the web app (`pages/api`) | Vercel free |
 | ORM          | Prisma                                         | —                  |
 | Database     | PostgreSQL via Supabase                        | 500MB free         |
 | Auth         | JWT + bcrypt (rounds=12) + refresh tokens      | —                  |
 | File Upload  | Cloudinary (NOT AWS S3)                        | 25GB free          |
 | Email        | Resend                                         | 3,000/month free   |
 | PDF          | @react-pdf/renderer                            | —                  |
-| Cron Jobs    | node-cron (runs inside Railway server)         | —                  |
+| Cron Jobs    | Supabase pg_cron → `POST /api/jobs/run` hourly; node-cron in dev | —    |
 | Hosting FE   | Vercel                                         | Free               |
-| Hosting BE   | Railway                                        | Free ($5 credit)   |
+| Hosting BE   | Vercel, same project and address as the website | Free              |
 | DB Hosting   | Supabase                                       | Free               |
 | CI/CD        | GitHub Actions                                 | Free               |
 
@@ -51,7 +51,7 @@ receipts) and smart automations — all on free tier hosting.
 |----------------------|--------------------------------------------------|
 | Helmet.js            | Secure HTTP headers (XSS, clickjacking, MIME)    |
 | express-rate-limit   | 5 wrong logins / account; 1000 requests / user / 15 min |
-| bcrypt (rounds=12)   | Password hashing                                 |
+| bcrypt (rounds=12)   | Password hashing (native `bcrypt`, not bcryptjs) |
 | JWT httpOnly cookie  | Refresh token — XSS-safe storage                |
 | JWT memory storage   | Access token — never in localStorage             |
 | Zod                  | Input validation on every API endpoint           |
@@ -99,7 +99,7 @@ marked as applied once (1 Jan 2027).
 
 - **Auth & users:** User (role, schoolId, isActive, noEmail,
   mustChangePassword), RefreshToken (rotatedAt for reuse detection),
-  PasswordResetToken (attempts, max 5), AuditLog, Notification
+  PasswordResetToken (attempts, max 5), AuditLog, Notification, Counter
 - **School:** School (feature flags, branding), SchoolSettings,
   AcademicDate
 - **Academics:** Class, Subject, ClassSubjectTemplate, TeacherSubject,
@@ -212,6 +212,7 @@ Full list: `apps/api/src/routes/*.ts`. Main groups:
                   leave-request(s), ai-insights
 /api/notifications  any signed-in role, own only: list, unread-count, :id/read, read-all
 /api/upload       POST — file checked by extension, MIME and magic bytes
+/api/jobs/run     POST — hourly, by the database, with CRON_SECRET
 ```
 
 ---
@@ -347,7 +348,11 @@ jobs are listed in jobs/registry.ts.
   the login page keeps the default colours, but shows the name, logo and
   message of the school that signed in last on that browser. The accent
   colour is the stripe down the side (`--spine`)
-- Files: uploaded to Cloudinary, only URL stored in DB
+- Serverless: the API runs as several copies with no clock. Counts that matter go
+  in the `Counter` table (`utils/counters.ts`), work after the answer goes through
+  `inBackground()`, a new job goes through `schedulePkt` and starts on the hour
+- API address in the web app: only `lib/api-url.ts`; live it is the site's own
+- Files: uploaded to Cloudinary (4 MB at most, Vercel's limit), only URL stored in DB
 - Deletes: always soft (isActive = false), never hard delete
 - Pagination: all list endpoints support ?page=1&limit=20
 - Passwords: never returned in any API response
@@ -366,9 +371,9 @@ JWT_ACCESS_SECRET=  JWT_REFRESH_SECRET=  JWT_ACCESS_EXPIRES=15m  JWT_REFRESH_EXP
 CLOUDINARY_CLOUD_NAME=  CLOUDINARY_API_KEY=  CLOUDINARY_API_SECRET=
 RESEND_API_KEY=  EMAIL_FROM=
 NODE_ENV=  PORT=4000  FRONTEND_URL=http://localhost:3000
-TRUST_PROXY=  COOKIE_SAMESITE=          # production only, optional
+TRUST_PROXY=  COOKIE_SAMESITE=  CRON_SECRET=  MIGRATE_DATABASE_URL=   # production only
 SUPER_ADMIN_EMAIL=  SUPER_ADMIN_PASSWORD=
-NEXT_PUBLIC_API_URL=                    # web app → API base URL
+NEXT_PUBLIC_API_URL=                    # only for an API on another address
 ```
 
 ---
@@ -385,7 +390,7 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] Fix Phase 9 — transitions & motion
 - [x] Fix Phase 10 — tests, CI, migration baseline, docs, library upgrades
 - [x] On Supabase: migration baseline marked as applied (1 Jan 2027)
-- [ ] First deploy to Railway + Vercel
+- [ ] First deploy to Vercel (docs/DEPLOYMENT.md)
 
 ---
 
@@ -394,7 +399,8 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - File storage: Cloudinary (not AWS S3) — free 25GB
 - Email: Resend (not Nodemailer) — cleaner API, free tier
 - DB hosting: Supabase (not local) — free PostgreSQL
-- Backend hosting: Railway (not Render) — simpler DX
+- Backend hosting: Vercel, inside the website (changed Jan 2027; before: Railway).
+  Tried and dropped: Supabase Edge Functions (2s CPU limit)
 - School inactivity alert: deliberately excluded
 - Demo mode: one school only — no multi-school billing UI needed
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { uploadFile } from '@/lib/api';
+import { FileTooLargeError, uploadFile } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -35,7 +35,10 @@ export function FileUploadField({ value, onChange, label = 'File', id }: FileUpl
       onChange(url);
     } catch (err) {
       // The server says why (wrong type, too large); show that.
-      const reason = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
+      const reason =
+        err instanceof FileTooLargeError
+          ? err.message
+          : (err as { response?: { data?: { error?: string } } }).response?.data?.error;
       setError(reason ?? 'Upload failed. You can paste a URL instead.');
     } finally {
       setUploading(false);

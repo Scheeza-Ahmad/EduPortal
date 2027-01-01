@@ -48,7 +48,7 @@ Free Tier Setup:
   - Supabase   → free PostgreSQL (500MB)
   - Cloudinary → free file storage (25GB)
   - Vercel     → free frontend hosting
-  - Railway    → free backend ($5 credit — enough for demo)
+  - Vercel     → free backend too, inside the website
   - Resend     → free email (3,000/month)
 
 Deliverables:
@@ -266,11 +266,11 @@ Duration: Weeks 16–17
 
   Deployment (all free tier):
     - Frontend → Vercel (connect GitHub, auto-deploy)
-    - Backend  → Railway (connect GitHub, auto-deploy)
+    - Backend  → Vercel, inside the website
     - Database → Supabase (already cloud)
     - Files    → Cloudinary (already cloud)
     - Email    → Resend (already cloud)
-    - SSL      → Auto via Vercel + Railway
+    - SSL      → Auto via Vercel
     - Monitoring → Sentry free tier (error tracking)
 
   Documentation:
@@ -755,9 +755,9 @@ Auth:         JWT + bcrypt (rounds=12) + refresh token rotation
 File Upload:  Cloudinary (free — 25GB, no AWS needed)
 Email:        Resend (free — 3,000/month)
 PDF:          @react-pdf/renderer
-Cron Jobs:    node-cron (runs inside Railway server)
+Cron Jobs:    Supabase pg_cron calls the API every hour
 Hosting FE:   Vercel (free)
-Hosting BE:   Railway (free $5 credit)
+Hosting BE:   Vercel (same project as the website)
 DB Hosting:   Supabase (free)
 Version Ctrl: GitHub
 CI/CD:        GitHub Actions (free)

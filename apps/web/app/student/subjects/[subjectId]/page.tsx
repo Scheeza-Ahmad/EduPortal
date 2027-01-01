@@ -93,7 +93,7 @@ function activityDisplayStatus(activity: Activity): { label: string; className: 
 }
 
 export default function StudentSubjectPage() {
-  const params = useParams<{ subjectId: string }>();
+  const params = useParams<{ subjectId: string }>()!;
   const subjectId = params.subjectId;
 
   const [subject, setSubject] = useState<SubjectInfo | null>(null);

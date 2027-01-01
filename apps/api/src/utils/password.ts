@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 
 // No 0/O, 1/l/I — generated passwords are read off a printed sheet and
 // typed in by students, so ambiguous characters cause avoidable lockouts.

@@ -8,8 +8,7 @@ import { checkUpload, MAX_UPLOAD_BYTES } from '../utils/uploadPolicy';
 const router = Router();
 
 // Memory storage — files never touch disk, we stream the buffer straight to
-// Cloudinary. The hard cap here is the largest any role may send; the
-// per-role limit and the file type are checked in checkUpload().
+// Cloudinary. The file type is checked in checkUpload().
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
@@ -41,7 +40,7 @@ router.post('/', receiveFile, async (req: AuthRequest, res) => {
     return;
   }
 
-  const verdict = checkUpload(req.file, req.user?.role);
+  const verdict = checkUpload(req.file);
   if (!verdict.ok) {
     send(res, 400, undefined, verdict.error);
     return;

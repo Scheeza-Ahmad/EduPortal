@@ -36,15 +36,12 @@ const GENERIC_MIMES = ['application/octet-stream', ''];
 export const ALLOWED_EXTENSIONS = Object.keys(KINDS);
 
 const MB = 1024 * 1024;
-/** Largest file per role. Students submit homework; staff attach resources. */
-export const MAX_UPLOAD_BYTES = 20 * MB;
-export function maxUploadBytesFor(role: string | undefined): number {
-  return role === 'student' ? 10 * MB : MAX_UPLOAD_BYTES;
-}
+/** Vercel refuses a request of more than 4.5 MB before it reaches us. */
+export const MAX_UPLOAD_BYTES = 4 * MB;
 
 export type UploadCheck = { ok: true } | { ok: false; error: string };
 
-export function checkUpload(file: { originalname: string; mimetype: string; buffer: Buffer; size: number }, role?: string): UploadCheck {
+export function checkUpload(file: { originalname: string; mimetype: string; buffer: Buffer; size: number }): UploadCheck {
   const ext = path.extname(file.originalname || '').toLowerCase();
   const kind = KINDS[ext];
   const allowedList = 'PDF, Word, PowerPoint, Excel, JPG, PNG or ZIP';
@@ -59,8 +56,7 @@ export function checkUpload(file: { originalname: string; mimetype: string; buff
   const magicOk = kind.magic.some((sig) => sig.every((b, i) => head[i] === b));
   if (!magicOk) return { ok: false, error: `The file doesn't look like a real ${ext} file.` };
 
-  const max = maxUploadBytesFor(role);
-  if (file.size > max) return { ok: false, error: `File is too large. The limit is ${max / MB} MB.` };
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: `File is too large. The limit is ${MAX_UPLOAD_BYTES / MB} MB.` };
 
   return { ok: true };
 }
