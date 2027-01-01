@@ -723,8 +723,7 @@ Status: DONE + TESTED (2026-12-31) — branch fix/phase-10-tests.
           migrations. A test fails when schema.prisma has no migration.
           Tried on a copy made with `db push`: no difference, no data
           touched.
-  [ ]     Supabase: mark the baseline as applied, once
-          (docs/DEPLOYMENT.md, step 1).
+  [x]     Supabase: baseline marked as applied (1 Jan 2027).
   [x]     docs/DEPLOYMENT.md; README and CLAUDE.md brought up to date.
   [x]     Library upgrades: Next.js 14 -> 16, React 18 -> 19, zod 4,
           resend 6, node-cron 4, @react-pdf/renderer 4, ESLint 9.

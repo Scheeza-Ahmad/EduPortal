@@ -20,7 +20,7 @@ order: each one needs a value from the step before.
    | new and empty | `npx prisma migrate deploy`, then `npm run seed` |
    | the existing one, made with `db push` | see below, once |
 
-**The existing database, once.** Its tables are already there, so the
+**The existing database, once** (done on 1 Jan 2027, skip it). Its tables are already there, so the
 baseline migration must be marked as done and not run:
 
 ```bash

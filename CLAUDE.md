@@ -94,8 +94,8 @@ featureUrdu.
 Source of truth: `apps/api/prisma/schema.prisma`. Every change needs a
 migration (`npm run prisma:migrate`), made on a local database; never
 `db push` on Supabase. `20261231000000_baseline` creates everything up to
-Fix Phase 10; Supabase was made with `db push`, so there the baseline has to
-be marked as applied once (docs/DEPLOYMENT.md, step 1).
+Fix Phase 10; Supabase was made with `db push`, so there the baseline was
+marked as applied once (1 Jan 2027).
 
 - **Auth & users:** User (role, schoolId, isActive, noEmail,
   mustChangePassword), RefreshToken (rotatedAt for reuse detection),
@@ -384,7 +384,7 @@ NEXT_PUBLIC_API_URL=                    # web app → API base URL
 - [x] Fix Phase 8 — page redesign: login, dashboards, charts, icons, dates
 - [x] Fix Phase 9 — transitions & motion
 - [x] Fix Phase 10 — tests, CI, migration baseline, docs, library upgrades
-- [ ] On Supabase: mark the migration baseline as applied (docs/DEPLOYMENT.md)
+- [x] On Supabase: migration baseline marked as applied (1 Jan 2027)
 - [ ] First deploy to Railway + Vercel
 
 ---
